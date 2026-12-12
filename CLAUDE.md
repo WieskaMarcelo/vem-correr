@@ -1,0 +1,54 @@
+# CLAUDE.md
+
+Regras permanentes para qualquer sessão do Claude neste repositório. Leia antes de modificar qualquer arquivo.
+
+## Antes de começar
+
+1. Leia `CURRENT_STATE.md` (onde o projeto está) e `ROADMAP.md` (fase atual e critérios).
+2. Leia os requisitos do módulo em `docs/requirements/` e as ADRs em `docs/adr/` que afetam a tarefa.
+3. Não avance de fase sem autorização explícita do Marcelo.
+
+## Regras de execução (constituição do projeto)
+
+1. Analisar a documentação antes de modificar código.
+2. Não presumir requisitos inexistentes; se faltar requisito, perguntar.
+3. Não implementar funcionalidades fora do escopo autorizado.
+4. Não remover funcionalidades existentes sem autorização.
+5. Não mascarar falhas de testes (nunca pular, desabilitar ou enfraquecer teste para passar).
+6. Não utilizar dados de produção em testes.
+7. Documentar decisões técnicas (ADR para decisões difíceis de reverter).
+8. Executar validações após cada implementação.
+9. Interromper a execução ao identificar riscos críticos.
+10. Entregar relatório objetivo de cada etapa.
+
+## Método
+
+- SDD: nenhuma implementação sem RF, RNF e CA aprovados.
+- TDD quando aplicável: domínio, autorização e isolamento começam pelo teste que falha.
+- Clean Architecture e SOLID: o domínio não depende de framework, banco nem HTTP.
+- Monólito modular (ADR-0001): cada módulo só expõe interfaces públicas; nenhum módulo acessa tabelas de outro.
+- Multi-tenancy (ADR-0002): toda tabela com dados de organização tem `organization_id` e política RLS.
+- Autenticação (ADR-0003): sessão no servidor; permissão recalculada a cada requisição.
+- Todo commit e pull request referencia um RF, RNF, CA ou ADR (RNF-13).
+- Referências de mercado (Treinus, Strava) servem só para funcionalidades; nunca copiar código, textos ou identidade visual.
+
+## Comandos (backend)
+
+```bash
+cd backend
+uv sync                      # instala dependências
+uv run ruff check .          # lint
+uv run ruff format --check . # formatação
+uv run mypy                  # tipos
+uv run pytest                # testes com cobertura
+```
+
+## Relatório obrigatório ao fim de cada etapa
+
+Objetivo · trabalho realizado · arquivos · decisões · testes e evidências · problemas · riscos · critérios de aceitação · estado final · próxima etapa. Salvar em `docs/reports/AAAA-MM-DD-<assunto>.md` e atualizar `CURRENT_STATE.md`.
+
+## Nunca
+
+- Commitar segredos, `.env` ou dados pessoais reais.
+- Fazer push direto em `main` depois do commit inicial: toda mudança entra por pull request com CI verde.
+- Registrar em log senha, token, hash de senha, CPF ou dado de saúde (RNF-05).
