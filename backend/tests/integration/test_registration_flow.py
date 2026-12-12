@@ -1,0 +1,153 @@
+"""Fluxo ponta a ponta do RF-01 com app real, PostgreSQL e e-mail em arquivo (CA-01).
+
+Aqui as transações são confirmadas de verdade, então as tabelas são limpas antes
+e depois de cada teste.
+"""
+
+import json
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, text
+
+from tests.identity.fakes import FakeBreachedPasswordChecker
+from vem_correr.app import create_app
+from vem_correr.settings import Settings
+
+SENHA = "corrida-longa-42"
+
+
+@pytest.fixture
+def limpo(engine: Engine) -> Iterator[None]:
+    def limpar() -> None:
+        with engine.begin() as conn:
+            conn.execute(text("TRUNCATE identity.consents, identity.users"))
+
+    limpar()
+    yield
+    limpar()
+
+
+@pytest.fixture
+def outbox(tmp_path: Path) -> Path:
+    return tmp_path / "outbox"
+
+
+@pytest.fixture
+def client(engine: Engine, database_url: str, outbox: Path, limpo: None) -> TestClient:
+    settings = Settings(
+        database_url=database_url,
+        email_backend="file",
+        dev_outbox_dir=outbox,
+        app_base_url="http://localhost:5173",
+        terms_version="t-1",
+        privacy_version="p-1",
+    )
+    app = create_app(
+        settings,
+        engine=engine,
+        breached_passwords=FakeBreachedPasswordChecker({"1234567890"}),
+    )
+    return TestClient(app)
+
+
+def _cadastrar(client: TestClient, email: str = "ana@exemplo.com") -> int:
+    resposta = client.post(
+        "/v1/identity/registrations",
+        json={
+            "name": "Ana Silva",
+            "email": email,
+            "password": SENHA,
+            "accepted_terms_version": "t-1",
+            "accepted_privacy_version": "p-1",
+        },
+    )
+    status_code: int = resposta.status_code
+    return status_code
+
+
+def _status(engine: Engine, email: str) -> str:
+    with engine.connect() as conn:
+        return str(
+            conn.execute(
+                text("select status from identity.users where email = :e"), {"e": email}
+            ).scalar_one()
+        )
+
+
+def test_ca01_cadastro_e_confirmacao_ponta_a_ponta(
+    client: TestClient, engine: Engine, outbox: Path
+) -> None:
+    assert _cadastrar(client) == 202
+    assert _status(engine, "ana@exemplo.com") == "pending_verification"
+
+    arquivos = list(outbox.glob("*.json"))
+    assert len(arquivos) == 1
+    email = json.loads(arquivos[0].read_text(encoding="utf-8"))
+    assert email["to"] == "ana@exemplo.com"
+    assert email["token"] in email["body"]
+
+    resposta = client.post("/v1/identity/email-verifications", json={"token": email["token"]})
+
+    assert resposta.status_code == 200
+    assert _status(engine, "ana@exemplo.com") == "active"
+
+
+def test_senha_e_token_nao_ficam_no_banco_em_texto_puro(
+    client: TestClient, engine: Engine, outbox: Path
+) -> None:
+    _cadastrar(client)
+    token = json.loads(next(outbox.glob("*.json")).read_text(encoding="utf-8"))["token"]
+
+    with engine.connect() as conn:
+        linha = conn.execute(
+            text("select password_hash, email_verification_token_hash from identity.users")
+        ).one()
+
+    assert linha.password_hash.startswith("$argon2id$")
+    assert SENHA not in linha.password_hash
+    assert linha.email_verification_token_hash != token
+
+
+def test_token_nao_aparece_no_log(
+    client: TestClient, outbox: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level("DEBUG"):
+        _cadastrar(client)
+    token = json.loads(next(outbox.glob("*.json")).read_text(encoding="utf-8"))["token"]
+
+    assert "verification_email_written" in caplog.text
+    assert token not in caplog.text
+    assert SENHA not in caplog.text
+
+
+def test_falha_no_envio_desfaz_o_cadastro(client: TestClient, engine: Engine, outbox: Path) -> None:
+    outbox.parent.mkdir(parents=True, exist_ok=True)
+    outbox.write_text("um arquivo no lugar da pasta faz o envio falhar")
+
+    with pytest.raises(OSError):
+        _cadastrar(client)
+
+    with engine.connect() as conn:
+        assert conn.execute(text("select count(*) from identity.users")).scalar_one() == 0
+
+
+def test_reenvio_gera_novo_link_que_ativa_a_conta(
+    client: TestClient, engine: Engine, outbox: Path
+) -> None:
+    _cadastrar(client)
+    assert client.get("/v1/identity/legal-documents").json() == {
+        "terms_of_use": "t-1",
+        "privacy_policy": "p-1",
+    }
+
+    resposta = client.post("/v1/identity/verification-resends", json={"email": "ana@exemplo.com"})
+
+    assert resposta.status_code == 202
+    arquivos = sorted(outbox.glob("*.json"), key=lambda p: p.stat().st_mtime)
+    assert len(arquivos) == 2
+    novo_token = json.loads(arquivos[-1].read_text(encoding="utf-8"))["token"]
+    client.post("/v1/identity/email-verifications", json={"token": novo_token})
+    assert _status(engine, "ana@exemplo.com") == "active"

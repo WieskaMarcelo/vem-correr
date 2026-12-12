@@ -2,7 +2,7 @@
 
 import pytest
 
-from vem_correr.settings import database_url
+from vem_correr.settings import Settings, database_url
 
 
 def test_database_url_vem_do_ambiente(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -14,3 +14,29 @@ def test_sem_database_url_falha_com_mensagem_clara(monkeypatch: pytest.MonkeyPat
     monkeypatch.delenv("DATABASE_URL", raising=False)
     with pytest.raises(RuntimeError, match="DATABASE_URL"):
         database_url()
+
+
+def _env_completo(monkeypatch: pytest.MonkeyPatch) -> None:
+    for nome, valor in {
+        "DATABASE_URL": "postgresql+psycopg://app@db/vem_correr",
+        "EMAIL_BACKEND": "file",
+        "APP_BASE_URL": "http://localhost:5173",
+        "LEGAL_TERMS_VERSION": "t-1",
+        "LEGAL_PRIVACY_VERSION": "p-1",
+    }.items():
+        monkeypatch.setenv(nome, valor)
+
+
+def test_settings_completas_vem_do_ambiente(monkeypatch: pytest.MonkeyPatch) -> None:
+    _env_completo(monkeypatch)
+    monkeypatch.setenv("DEV_OUTBOX_DIR", "saida/outbox-teste")
+    settings = Settings.from_env()
+    assert settings.terms_version == "t-1"
+    assert str(settings.dev_outbox_dir) == "saida/outbox-teste"
+
+
+def test_backend_de_email_desconhecido_e_recusado(monkeypatch: pytest.MonkeyPatch) -> None:
+    _env_completo(monkeypatch)
+    monkeypatch.setenv("EMAIL_BACKEND", "smtp")
+    with pytest.raises(RuntimeError, match="EMAIL_BACKEND"):
+        Settings.from_env()

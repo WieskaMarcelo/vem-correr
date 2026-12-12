@@ -1,0 +1,38 @@
+"""Envio de e-mail para desenvolvimento (decisão de 2026-12-12: provedor real depois).
+
+Grava cada e-mail como arquivo numa pasta local, em vez de enviá-lo. O link com o
+token vai só para o arquivo, nunca para o log (RNF-05). Não usar em produção.
+"""
+
+import json
+import logging
+from datetime import UTC, datetime
+from pathlib import Path
+from uuid import uuid4
+
+from vem_correr.modules.identity.domain.value_objects import EmailAddress
+
+logger = logging.getLogger(__name__)
+
+
+class FileOutboxEmailSender:
+    def __init__(self, directory: Path, app_base_url: str) -> None:
+        self._directory = directory
+        self._base_url = app_base_url.rstrip("/")
+
+    def send_verification(self, to: EmailAddress, name: str, raw_token: str) -> None:
+        self._directory.mkdir(parents=True, exist_ok=True)
+        message = {
+            "to": to.value,
+            "subject": "Confirme seu e-mail no Vem Correr",
+            "body": (
+                f"Olá, {name}! Para ativar sua conta, acesse: "
+                f"{self._base_url}/confirmar-email?token={raw_token} "
+                "O link vale por 24 horas."
+            ),
+            "token": raw_token,
+            "created_at": datetime.now(UTC).isoformat(),
+        }
+        path = self._directory / f"{datetime.now(UTC):%Y%m%dT%H%M%S}-{uuid4().hex[:8]}.json"
+        path.write_text(json.dumps(message, ensure_ascii=False, indent=2), encoding="utf-8")
+        logger.info("verification_email_written", extra={"outbox_file": path.name})
