@@ -41,3 +41,8 @@ class ConsentRequiredError(IdentityError):
 class InvalidVerificationTokenError(IdentityError):
     def __init__(self) -> None:
         super().__init__("Link de confirmação inválido ou já utilizado.")
+
+
+class ExpiredVerificationTokenError(IdentityError):
+    def __init__(self) -> None:
+        super().__init__("Este link de confirmação venceu. Peça um novo link.")
