@@ -3,7 +3,9 @@ name = "vem-correr"
 version = "0.1.0"
 description = "Backend do Vem Correr: monólito modular em Clean Architecture (ADR-0001)"
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "argon2-cffi>=25.1.0",
+]
 
 [build-system]
 requires = ["uv_build>=0.11.32,<0.12.0"]
@@ -28,8 +30,8 @@ target-version = "py313"
 select = ["E", "W", "F", "I", "B", "UP", "S", "N", "SIM", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
-# assert é a forma idiomática de verificar em testes com pytest.
-"tests/**" = ["S101"]
+# Em testes: assert é idiomático no pytest, e senhas fixas são dados de teste, não segredos.
+"tests/**" = ["S101", "S105", "S106"]
 
 [tool.mypy]
 strict = true
