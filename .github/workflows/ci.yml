@@ -3,8 +3,8 @@
 name: CI
 
 on:
+  # Todo pull request roda o CI, inclusive PRs empilhados sobre outra branch.
   pull_request:
-    branches: [main]
   push:
     branches: [main]
 
