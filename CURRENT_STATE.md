@@ -14,13 +14,14 @@ Fase 1 (Fundação), etapa 1: repositório, documentação versionada e pipeline
 
 ## Em andamento
 
-- RF-01 (cadastro): domínio e casos de uso com TDD, em revisão por pull request. Falta persistência e rota HTTP.
+- RF-01 (cadastro): domínio, casos de uso, senhas vazadas e persistência prontos, em revisão (PR 3 e PR seguinte). Falta a rota HTTP e o envio real de e-mail.
 
 ## Ainda não iniciado
 
 - Esqueleto do frontend (React com TypeScript).
 - RF-02 a RF-16 do módulo A.
 - ADR de hospedagem e provedor de nuvem (prevista na ADR-0001).
+- Escolha do provedor de envio de e-mail.
 
 ## Bloqueios e pendências
 
@@ -29,4 +30,4 @@ Fase 1 (Fundação), etapa 1: repositório, documentação versionada e pipeline
 
 ## Último relatório
 
-[`docs/reports/2026-12-12-fase-1-etapa-2.md`](docs/reports/2026-12-12-fase-1-etapa-2.md)
+[`docs/reports/2026-12-12-fase-1-etapa-3.md`](docs/reports/2026-12-12-fase-1-etapa-3.md)

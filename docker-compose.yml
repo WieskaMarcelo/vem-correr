@@ -1,0 +1,10 @@
+# Banco local para desenvolvimento e testes (ADR-0004). Credenciais só para uso local.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: vem_correr_test
+    ports:
+      - "5432:5432"

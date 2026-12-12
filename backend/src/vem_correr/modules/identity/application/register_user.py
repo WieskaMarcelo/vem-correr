@@ -11,7 +11,11 @@ from vem_correr.modules.identity.application.ports import (
     TokenService,
     UserRepository,
 )
-from vem_correr.modules.identity.domain.errors import BreachedPasswordError, ConsentRequiredError
+from vem_correr.modules.identity.domain.errors import (
+    BreachedPasswordError,
+    ConsentRequiredError,
+    EmailAlreadyRegisteredError,
+)
 from vem_correr.modules.identity.domain.password_policy import validate_password
 from vem_correr.modules.identity.domain.user import User
 from vem_correr.modules.identity.domain.value_objects import (
@@ -84,7 +88,11 @@ class RegisterUser:
             ],
             now=now,
         )
-        self._users.add(user)
+        try:
+            self._users.add(user)
+        except EmailAlreadyRegisteredError:
+            # Outro cadastro com o mesmo e-mail venceu a corrida: mesmo resultado silencioso.
+            return
         self._email.send_verification(to=email, name=name.value, raw_token=raw_token)
 
     def _ensure_current_consents(self, command: RegisterUserCommand) -> None:

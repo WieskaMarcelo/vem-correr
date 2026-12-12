@@ -34,13 +34,19 @@ Regras permanentes para qualquer sessão do Claude neste repositório. Leia ante
 
 ## Comandos (backend)
 
+Os testes de integração precisam de um PostgreSQL 16 local (`docker compose up -d db` na raiz
+sobe um) e da variável `TEST_DATABASE_URL` (padrão:
+`postgresql+psycopg://postgres@127.0.0.1:5432/vem_correr_test`).
+
 ```bash
 cd backend
 uv sync                      # instala dependências
 uv run ruff check .          # lint
 uv run ruff format --check . # formatação
 uv run mypy                  # tipos
+uv run lint-imports          # fronteiras de arquitetura
 uv run pytest                # testes com cobertura
+uv run alembic upgrade head  # aplica migrações (usa DATABASE_URL)
 ```
 
 ## Relatório obrigatório ao fim de cada etapa

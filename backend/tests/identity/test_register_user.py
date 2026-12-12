@@ -18,6 +18,7 @@ from vem_correr.modules.identity.application.register_user import (
 from vem_correr.modules.identity.domain.errors import (
     BreachedPasswordError,
     ConsentRequiredError,
+    EmailAlreadyRegisteredError,
     WeakPasswordError,
 )
 from vem_correr.modules.identity.domain.user import UserStatus
@@ -149,3 +150,19 @@ def test_email_ja_cadastrado_ainda_calcula_hash_para_nao_vazar_por_tempo(amb: Am
     amb.caso_de_uso.execute(_comando())
 
     assert amb.hasher.calls == chamadas_antes + 1
+
+
+def test_cadastro_simultaneo_do_mesmo_email_nao_gera_erro_nem_email(amb: Ambiente) -> None:
+    """Corrida: outro cadastro com o mesmo e-mail entrou entre a checagem e a gravação.
+
+    O banco recusa pela restrição de unicidade; o caso de uso trata como e-mail existente.
+    """
+
+    def add_que_colide(user: object) -> None:
+        raise EmailAlreadyRegisteredError()
+
+    amb.users.add = add_que_colide  # type: ignore[method-assign]
+
+    amb.caso_de_uso.execute(_comando())
+
+    assert amb.email.sent == []
