@@ -4,8 +4,11 @@ version = "0.1.0"
 description = "Backend do Vem Correr: monólito modular em Clean Architecture (ADR-0001)"
 requires-python = ">=3.13"
 dependencies = [
+    "alembic>=1.20.1",
     "argon2-cffi>=25.1.0",
     "httpx>=0.29.0",
+    "psycopg[binary]>=3.3.10",
+    "sqlalchemy>=2.1.10",
 ]
 
 [build-system]
@@ -32,11 +35,11 @@ select = ["E", "W", "F", "I", "B", "UP", "S", "N", "SIM", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
 # Em testes: assert é idiomático no pytest, e senhas fixas são dados de teste, não segredos.
-"tests/**" = ["S101", "S105", "S106"]
+"tests/**" = ["S101", "S105", "S106", "S107"]
 
 [tool.mypy]
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "migrations"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

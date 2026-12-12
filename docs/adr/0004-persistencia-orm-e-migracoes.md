@@ -25,3 +25,5 @@
 
 1. **Validade do link de confirmação de e-mail:** 24 horas, com opção de reenviar.
 2. **Fonte das senhas vazadas (RNF-01):** consulta à API Pwned Passwords do Have I Been Pwned, que usa anonimato-k (só os 5 primeiros caracteres do hash SHA-1 saem do servidor), em vez de uma lista local. Se o serviço estiver fora do ar, o cadastro segue (falha aberta) e o evento é registrado em log.
+
+**Nota de implementação (2026-12-12, etapa 3 da Fase 1):** o repositório usa SQLAlchemy Core com conversão explícita entre linhas e entidades, e não o mapeamento imperativo do ORM. O mapeamento imperativo exigiria que as entidades fossem instrumentáveis (sem `slots`) e que os objetos de valor fossem mapeados como *composites*, o que levaria restrições do ORM para dentro do domínio. A decisão da ADR continua a mesma (SQLAlchemy 2 + Alembic + psycopg 3, domínio sem dependência do ORM); muda só a técnica de mapeamento. Cada módulo tem seu próprio schema no PostgreSQL (`identity`). O PostgreSQL fixado é o 16, igual no CI e no ambiente local.
