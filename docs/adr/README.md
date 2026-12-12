@@ -5,6 +5,6 @@
 | [0001](0001-stack-e-estilo-arquitetural.md) | Stack e estilo arquitetural | Aceita (2026-12-12) |
 | [0002](0002-estrategia-de-multi-tenancy.md) | Estratégia de multi-tenancy | Aceita (2026-12-12) |
 | [0003](0003-autenticacao-e-sessao.md) | Autenticação e sessão | Aceita (2026-12-12) |
-| [0004](0004-persistencia-orm-e-migracoes.md) | Persistência, ORM e migrações | Proposta |
+| [0004](0004-persistencia-orm-e-migracoes.md) | Persistência, ORM e migrações | Aceita (2026-12-12) |
 
 Regras: uma decisão por arquivo, numeração sequencial, status `Proposta`, `Aceita`, `Rejeitada` ou `Substituída por ADR-XXXX`. Uma ADR aceita não é editada no mérito; ela é substituída por outra.
