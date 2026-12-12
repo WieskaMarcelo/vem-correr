@@ -1,0 +1,77 @@
+# Pipeline de CI com quality gates (docs/process/method.md, item 5).
+# Todo pull request para main precisa passar em todos os jobs antes do merge.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (lint, tipos, arquitetura, testes)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Instalar dependências (versões travadas no uv.lock)
+        run: uv sync --locked
+
+      - name: Lint (ruff)
+        run: uv run ruff check .
+
+      - name: Formatação (ruff format)
+        run: uv run ruff format --check .
+
+      - name: Tipos (mypy strict)
+        run: uv run mypy
+
+      - name: Fronteiras de arquitetura (import-linter)
+        run: uv run lint-imports
+
+      - name: Testes com cobertura mínima de 80% (RNF-10)
+        run: uv run pytest
+
+  dependencias:
+    name: Dependências vulneráveis (pip-audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Exportar dependências travadas
+        run: uv export --locked --all-groups --no-emit-project --format requirements-txt > /tmp/requirements.txt
+
+      - name: Auditar com pip-audit
+        run: uvx pip-audit --strict --disable-pip -r /tmp/requirements.txt
+
+  segredos:
+    name: Varredura de segredos (gitleaks, RNF-06)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

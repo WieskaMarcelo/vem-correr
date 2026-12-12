@@ -13,7 +13,7 @@ Fase 1 (Fundação), etapa 1: repositório, documentação versionada e pipeline
 
 ## Em andamento
 
-- Esqueleto do backend Python e pipeline de CI com quality gates.
+- Esqueleto do backend Python (`backend/`) e pipeline de CI com quality gates (`.github/workflows/ci.yml`), em revisão por pull request.
 
 ## Ainda não iniciado
 
