@@ -53,3 +53,28 @@ class EmailAlreadyRegisteredError(IdentityError):
 
     def __init__(self) -> None:
         super().__init__("E-mail já cadastrado.")
+
+
+class InvalidCredentialsError(IdentityError):
+    """Mesma mensagem para e-mail inexistente e senha errada: não revela quem tem conta."""
+
+    def __init__(self) -> None:
+        super().__init__("E-mail ou senha incorretos.")
+
+
+class EmailNotVerifiedError(IdentityError):
+    def __init__(self) -> None:
+        super().__init__("Confirme seu e-mail antes de entrar. Se precisar, peça um novo link.")
+
+
+class TooManyLoginAttemptsError(IdentityError):
+    def __init__(self, retry_after_seconds: int) -> None:
+        self.retry_after_seconds = retry_after_seconds
+        super().__init__(
+            f"Muitas tentativas de login. Tente de novo em {retry_after_seconds} segundos."
+        )
+
+
+class NotAuthenticatedError(IdentityError):
+    def __init__(self) -> None:
+        super().__init__("Sessão inválida ou expirada. Entre novamente.")

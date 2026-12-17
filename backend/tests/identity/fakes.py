@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from uuid import UUID
 
+from vem_correr.modules.identity.domain.session import Session
 from vem_correr.modules.identity.domain.user import User
 from vem_correr.modules.identity.domain.value_objects import EmailAddress, LegalDocument
 
@@ -19,6 +20,9 @@ class InMemoryUserRepository:
 
     def get_by_email(self, email: EmailAddress) -> User | None:
         return next((u for u in self.users.values() if u.email == email), None)
+
+    def get_by_id(self, user_id: UUID) -> User | None:
+        return self.users.get(user_id)
 
     def get_by_verification_token_hash(self, token_hash: str) -> User | None:
         return next(
@@ -44,6 +48,10 @@ class FakePasswordHasher:
     def hash(self, raw_password: str) -> str:
         self.calls += 1
         return f"hashed::{len(raw_password)}::{raw_password[::-1]}"
+
+    def verify(self, password_hash: str, raw_password: str) -> bool:
+        self.calls += 1
+        return password_hash == f"hashed::{len(raw_password)}::{raw_password[::-1]}"
 
 
 class FakeBreachedPasswordChecker:
@@ -98,3 +106,34 @@ class FakeLegalDocuments:
 
     def current_version(self, document: LegalDocument) -> str:
         return self.versions[document]
+
+
+class InMemorySessionRepository:
+    def __init__(self) -> None:
+        self.sessions: dict[str, Session] = {}
+
+    def add(self, session: Session) -> None:
+        self.sessions[session.token_hash] = session
+
+    def get_by_token_hash(self, token_hash: str) -> Session | None:
+        return self.sessions.get(token_hash)
+
+    def save(self, session: Session) -> None:
+        self.sessions[session.token_hash] = session
+
+    def delete(self, session: Session) -> None:
+        self.sessions.pop(session.token_hash, None)
+
+
+class InMemoryLoginAttempts:
+    def __init__(self) -> None:
+        self.failures: dict[str, list[datetime]] = {}
+
+    def recent_failures(self, account_key: str, since: datetime) -> list[datetime]:
+        return [f for f in self.failures.get(account_key, []) if f >= since]
+
+    def record_failure(self, account_key: str, at: datetime) -> None:
+        self.failures.setdefault(account_key, []).append(at)
+
+    def clear(self, account_key: str) -> None:
+        self.failures.pop(account_key, None)

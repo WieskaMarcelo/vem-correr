@@ -8,7 +8,7 @@ Cada uso é um gerenciador de contexto, que delimita a transação da requisiç�
 from contextlib import AbstractContextManager
 from typing import Protocol
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Cookie, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -19,17 +19,26 @@ from vem_correr.modules.identity.application.register_user import (
     RegisterUserCommand,
 )
 from vem_correr.modules.identity.application.resend_verification import ResendVerification
+from vem_correr.modules.identity.application.sessions import Authenticate, Login, Logout
 from vem_correr.modules.identity.domain.errors import (
     BreachedPasswordError,
     ConsentRequiredError,
+    EmailNotVerifiedError,
     ExpiredVerificationTokenError,
     IdentityError,
+    InvalidCredentialsError,
     InvalidEmailError,
     InvalidNameError,
     InvalidVerificationTokenError,
+    NotAuthenticatedError,
+    TooManyLoginAttemptsError,
     WeakPasswordError,
 )
+from vem_correr.modules.identity.domain.session import SESSION_IDLE_TIMEOUT
+from vem_correr.modules.identity.domain.user import User
 from vem_correr.modules.identity.domain.value_objects import LegalDocument
+
+SESSION_COOKIE = "vc_session"
 
 UNIFORM_MESSAGE = (
     "Se os dados estiverem corretos, enviaremos um link de confirmação para o e-mail informado."
@@ -44,6 +53,10 @@ _ERROR_CODES: dict[type[IdentityError], tuple[int, str]] = {
     ConsentRequiredError: (422, "consent_required"),
     InvalidVerificationTokenError: (400, "invalid_verification_token"),
     ExpiredVerificationTokenError: (400, "expired_verification_token"),
+    InvalidCredentialsError: (401, "invalid_credentials"),
+    NotAuthenticatedError: (401, "not_authenticated"),
+    EmailNotVerifiedError: (403, "email_not_verified"),
+    TooManyLoginAttemptsError: (429, "too_many_login_attempts"),
 }
 
 
@@ -52,6 +65,9 @@ class IdentityUseCases(Protocol):
     def confirm_email(self) -> AbstractContextManager[ConfirmEmail]: ...
     def resend_verification(self) -> AbstractContextManager[ResendVerification]: ...
     def legal_documents(self) -> LegalDocumentCatalog: ...
+    def login(self) -> AbstractContextManager[Login]: ...
+    def authenticate(self) -> AbstractContextManager[Authenticate]: ...
+    def logout(self) -> AbstractContextManager[Logout]: ...
 
 
 # Limites de tamanho no corpo protegem o servidor de payloads gigantes;
@@ -72,6 +88,25 @@ class VerificationResendRequest(BaseModel):
     email: str = Field(max_length=1000)
 
 
+class LoginRequest(BaseModel):
+    email: str = Field(max_length=1000)
+    password: str = Field(max_length=1000)
+
+
+class UserResponse(BaseModel):
+    id: str
+    name: str
+    email: str
+
+    @classmethod
+    def from_user(cls, user: User) -> "UserResponse":
+        return cls(id=str(user.id), name=user.name.value, email=user.email.value)
+
+
+class LoginResponse(BaseModel):
+    user: UserResponse
+
+
 class MessageResponse(BaseModel):
     detail: str
 
@@ -83,7 +118,23 @@ class LegalDocumentsResponse(BaseModel):
 
 def _error_response(error: IdentityError) -> JSONResponse:
     status_code, code = _ERROR_CODES.get(type(error), (422, "identity_error"))
-    return JSONResponse(status_code=status_code, content={"detail": str(error), "code": code})
+    response = JSONResponse(status_code=status_code, content={"detail": str(error), "code": code})
+    if isinstance(error, TooManyLoginAttemptsError):
+        response.headers["Retry-After"] = str(error.retry_after_seconds)
+    return response
+
+
+def _set_session_cookie(response: Response, raw_token: str) -> None:
+    # RNF-02: HttpOnly (JavaScript não lê), Secure (só HTTPS) e SameSite (dificulta CSRF).
+    response.set_cookie(
+        SESSION_COOKIE,
+        raw_token,
+        max_age=int(SESSION_IDLE_TIMEOUT.total_seconds()),
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        path="/",
+    )
 
 
 def build_identity_router(use_cases: IdentityUseCases) -> APIRouter:
@@ -128,5 +179,37 @@ def build_identity_router(use_cases: IdentityUseCases) -> APIRouter:
         with use_cases.resend_verification() as resend:
             resend.execute(body.email)
         return MessageResponse(detail=UNIFORM_MESSAGE)
+
+    @router.post("/sessions", response_model=LoginResponse)
+    def login(body: LoginRequest, response: Response) -> LoginResponse | JSONResponse:
+        try:
+            with use_cases.login() as login_use_case:
+                result = login_use_case.execute(body.email, body.password)
+        except IdentityError as error:
+            return _error_response(error)
+        _set_session_cookie(response, result.raw_session_token)
+        return LoginResponse(user=UserResponse.from_user(result.user))
+
+    @router.delete("/sessions/current", status_code=status.HTTP_204_NO_CONTENT)
+    def logout(
+        response: Response, vc_session: str | None = Cookie(default=None, max_length=512)
+    ) -> None:
+        if vc_session:
+            with use_cases.logout() as logout_use_case:
+                logout_use_case.execute(vc_session)
+        response.delete_cookie(SESSION_COOKIE, path="/", secure=True, httponly=True)
+
+    @router.get("/me", response_model=UserResponse)
+    def me(
+        vc_session: str | None = Cookie(default=None, max_length=512),
+    ) -> UserResponse | JSONResponse:
+        try:
+            if not vc_session:
+                raise NotAuthenticatedError()
+            with use_cases.authenticate() as authenticate:
+                user = authenticate.execute(vc_session)
+        except IdentityError as error:
+            return _error_response(error)
+        return UserResponse.from_user(user)
 
     return router
