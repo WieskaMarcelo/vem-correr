@@ -6,13 +6,16 @@ A camada de infraestrutura fornece as implementações reais; os testes usam fak
 
 from datetime import datetime
 from typing import Protocol
+from uuid import UUID
 
+from vem_correr.modules.identity.domain.session import Session
 from vem_correr.modules.identity.domain.user import User
 from vem_correr.modules.identity.domain.value_objects import EmailAddress, LegalDocument
 
 
 class UserRepository(Protocol):
     def get_by_email(self, email: EmailAddress) -> User | None: ...
+    def get_by_id(self, user_id: UUID) -> User | None: ...
     def get_by_verification_token_hash(self, token_hash: str) -> User | None: ...
     def add(self, user: User) -> None:
         """Levanta EmailAlreadyRegisteredError se o e-mail já existir."""
@@ -23,6 +26,7 @@ class UserRepository(Protocol):
 
 class PasswordHasher(Protocol):
     def hash(self, raw_password: str) -> str: ...
+    def verify(self, password_hash: str, raw_password: str) -> bool: ...
 
 
 class BreachedPasswordChecker(Protocol):
@@ -44,3 +48,18 @@ class Clock(Protocol):
 
 class LegalDocumentCatalog(Protocol):
     def current_version(self, document: LegalDocument) -> str: ...
+
+
+class SessionRepository(Protocol):
+    def add(self, session: Session) -> None: ...
+    def get_by_token_hash(self, token_hash: str) -> Session | None: ...
+    def save(self, session: Session) -> None: ...
+    def delete(self, session: Session) -> None: ...
+
+
+class LoginAttemptRepository(Protocol):
+    """Falhas de login por conta (e-mail normalizado), existindo a conta ou não."""
+
+    def recent_failures(self, account_key: str, since: datetime) -> list[datetime]: ...
+    def record_failure(self, account_key: str, at: datetime) -> None: ...
+    def clear(self, account_key: str) -> None: ...

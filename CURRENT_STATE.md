@@ -1,6 +1,6 @@
 # CURRENT_STATE
 
-Última atualização: 2026-12-12.
+Última atualização: 2026-12-17.
 
 ## Fase atual
 
@@ -11,20 +11,21 @@ Fase 1 (Fundação), etapa 1: repositório, documentação versionada e pipeline
 - Especificação da Fase 0 aprovada e convertida para `docs/`.
 - ADR-0001 a ADR-0004 aceitas.
 - Esqueleto do backend e pipeline de CI com quality gates (PR #1).
-- RF-01: domínio, casos de uso, senhas vazadas, persistência PostgreSQL (PRs #3 e #4).
+- RF-01 completo: domínio, persistência e rotas HTTP (PRs #3, #4 e #6).
 - Proteção da `main` por ruleset (PR e CI obrigatórios).
 
 ## Em andamento
 
-- RF-01 (cadastro): completo no backend, com rotas HTTP em revisão por PR. O e-mail é gravado em arquivo em desenvolvimento; o provedor real entra com a ADR de hospedagem.
+- RF-02 (login e logout com sessão no servidor e bloqueio progressivo), em revisão por PR.
 
 ## Ainda não iniciado
 
 - Esqueleto do frontend (React com TypeScript).
-- RF-02 a RF-16 do módulo A (próximo: RF-02, login e logout).
-- Limite de requisições nas rotas públicas (RNF-03).
+- RF-03 a RF-16 do módulo A.
+- Limite por IP nas rotas públicas (parte restante do RNF-03).
+- Auditoria (RF-15), necessária para completar o CA-06.
 - ADR de hospedagem e provedor de nuvem (prevista na ADR-0001).
-- Escolha do provedor de envio de e-mail.
+- Escolha do provedor de envio de e-mail (o e-mail é gravado em arquivo em desenvolvimento).
 
 ## Bloqueios e pendências
 
@@ -32,4 +33,4 @@ Fase 1 (Fundação), etapa 1: repositório, documentação versionada e pipeline
 
 ## Último relatório
 
-[`docs/reports/2026-12-12-fase-1-etapa-4.md`](docs/reports/2026-12-12-fase-1-etapa-4.md)
+[`docs/reports/2026-12-17-fase-1-etapa-5.md`](docs/reports/2026-12-17-fase-1-etapa-5.md)

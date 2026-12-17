@@ -23,7 +23,12 @@ SENHA = "corrida-longa-42"
 def limpo(engine: Engine) -> Iterator[None]:
     def limpar() -> None:
         with engine.begin() as conn:
-            conn.execute(text("TRUNCATE identity.consents, identity.users"))
+            conn.execute(
+                text(
+                    "TRUNCATE identity.sessions, identity.login_failures,"
+                    " identity.consents, identity.users"
+                )
+            )
 
     limpar()
     yield
@@ -50,7 +55,7 @@ def client(engine: Engine, database_url: str, outbox: Path, limpo: None) -> Test
         engine=engine,
         breached_passwords=FakeBreachedPasswordChecker({"1234567890"}),
     )
-    return TestClient(app)
+    return TestClient(app, base_url="https://testserver")
 
 
 def _cadastrar(client: TestClient, email: str = "ana@exemplo.com") -> int:
@@ -151,3 +156,46 @@ def test_reenvio_gera_novo_link_que_ativa_a_conta(
     novo_token = json.loads(arquivos[-1].read_text(encoding="utf-8"))["token"]
     client.post("/v1/identity/email-verifications", json={"token": novo_token})
     assert _status(engine, "ana@exemplo.com") == "active"
+
+
+def _confirmar(client: TestClient, outbox: Path) -> None:
+    token = json.loads(next(outbox.glob("*.json")).read_text(encoding="utf-8"))["token"]
+    client.post("/v1/identity/email-verifications", json={"token": token})
+
+
+def _login(client: TestClient, senha: str = SENHA) -> int:
+    resposta = client.post(
+        "/v1/identity/sessions", json={"email": "ana@exemplo.com", "password": senha}
+    )
+    status_code: int = resposta.status_code
+    return status_code
+
+
+def test_rf02_login_me_e_logout_ponta_a_ponta(client: TestClient, outbox: Path) -> None:
+    _cadastrar(client)
+    assert _login(client) == 403  # CA-01: ainda não confirmado
+    _confirmar(client, outbox)
+
+    assert _login(client) == 200
+    assert client.get("/v1/identity/me").json()["email"] == "ana@exemplo.com"
+    cookie_antigo = client.cookies.get("vc_session")
+    assert cookie_antigo
+
+    assert client.delete("/v1/identity/sessions/current").status_code == 204
+    client.cookies.set("vc_session", cookie_antigo)
+    assert client.get("/v1/identity/me").status_code == 401  # CA-21
+
+
+def test_ca06_falhas_sao_gravadas_mesmo_com_a_transacao_do_login_desfeita(
+    client: TestClient, outbox: Path, engine: Engine
+) -> None:
+    _cadastrar(client)
+    _confirmar(client, outbox)
+
+    for _ in range(5):
+        assert _login(client, senha="senha-errada-123") == 401
+
+    assert _login(client) == 429
+    with engine.connect() as conn:
+        falhas = conn.execute(text("select count(*) from identity.login_failures")).scalar_one()
+    assert falhas == 5

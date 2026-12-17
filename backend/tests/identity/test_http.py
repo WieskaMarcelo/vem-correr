@@ -11,11 +11,17 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from tests.identity.fakes import FakeLegalDocuments, FixedClock
+from tests.identity.fakes import (
+    FakeLegalDocuments,
+    FixedClock,
+    InMemoryLoginAttempts,
+    InMemorySessionRepository,
+)
 from tests.identity.test_register_user import SENHA_BOA, SENHA_VAZADA, Ambiente
 from vem_correr.modules.identity.application.confirm_email import ConfirmEmail
 from vem_correr.modules.identity.application.register_user import RegisterUser
 from vem_correr.modules.identity.application.resend_verification import ResendVerification
+from vem_correr.modules.identity.application.sessions import Authenticate, Login, Logout
 from vem_correr.modules.identity.domain.user import UserStatus
 from vem_correr.modules.identity.domain.value_objects import EmailAddress
 from vem_correr.modules.identity.interface.http import build_identity_router
@@ -29,6 +35,8 @@ class FakeUseCases:
     def __init__(self, amb: Ambiente) -> None:
         self.amb = amb
         self.clock = amb.clock
+        self.sessions = InMemorySessionRepository()
+        self.attempts = InMemoryLoginAttempts()
 
     @contextmanager
     def register_user(self) -> Iterator[RegisterUser]:
@@ -49,6 +57,28 @@ class FakeUseCases:
 
     def legal_documents(self) -> FakeLegalDocuments:
         return self.amb.legal
+
+    @contextmanager
+    def login(self) -> Iterator[Login]:
+        yield Login(
+            users=self.amb.users,
+            sessions=self.sessions,
+            attempts=self.attempts,
+            password_hasher=self.amb.hasher,
+            tokens=self.amb.tokens,
+            clock=self.clock,
+            dummy_password_hash=self.amb.hasher.hash("senha-ficticia-para-tempo-constante"),
+        )
+
+    @contextmanager
+    def authenticate(self) -> Iterator[Authenticate]:
+        yield Authenticate(
+            users=self.amb.users, sessions=self.sessions, tokens=self.amb.tokens, clock=self.clock
+        )
+
+    @contextmanager
+    def logout(self) -> Iterator[Logout]:
+        yield Logout(sessions=self.sessions, tokens=self.amb.tokens)
 
 
 @pytest.fixture

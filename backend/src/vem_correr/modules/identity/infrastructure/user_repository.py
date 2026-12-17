@@ -7,6 +7,7 @@ O repositório não abre nem confirma transações: quem chama controla a transa
 
 from collections.abc import Sequence
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy import Connection, Row, delete, insert, select, update
 from sqlalchemy.exc import IntegrityError
@@ -28,6 +29,9 @@ class SqlAlchemyUserRepository:
 
     def get_by_email(self, email: EmailAddress) -> User | None:
         return self._get_one(users.c.email == email.value)
+
+    def get_by_id(self, user_id: UUID) -> User | None:
+        return self._get_one(users.c.id == user_id)
 
     def get_by_verification_token_hash(self, token_hash: str) -> User | None:
         return self._get_one(users.c.email_verification_token_hash == token_hash)
