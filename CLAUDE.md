@@ -52,6 +52,21 @@ uv run uvicorn vem_correr.app:create_app --factory --reload  # API local (variá
 
 Em desenvolvimento, os e-mails são gravados em `backend/.dev-outbox/` (nunca no log).
 
+## Comandos (frontend)
+
+Node 22. Com a API rodando na porta 8000, o Vite repassa `/v1` para ela (mesma origem, sem CORS).
+
+```bash
+cd frontend
+npm ci                 # instala dependências travadas
+npm run dev            # site em http://localhost:5173
+npm run format:check   # formatação (Prettier)
+npm run lint           # ESLint com regras de acessibilidade (jsx-a11y)
+npm run typecheck      # TypeScript estrito
+npm test               # Vitest + Testing Library + axe, cobertura mínima de 80%
+npm run build          # build de produção
+```
+
 ## Relatório obrigatório ao fim de cada etapa
 
 Objetivo · trabalho realizado · arquivos · decisões · testes e evidências · problemas · riscos · critérios de aceitação · estado final · próxima etapa. Salvar em `docs/reports/AAAA-MM-DD-<assunto>.md` e atualizar `CURRENT_STATE.md`.

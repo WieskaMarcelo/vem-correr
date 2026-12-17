@@ -4,7 +4,7 @@
 
 ## Fase atual
 
-Fase 1 (Fundação), etapa 1: repositório, documentação versionada e pipeline de CI.
+Fase 1 (Fundação), etapa 6: primeiro site navegável (front-end ligado ao RF-01 e ao RF-02).
 
 ## Pronto
 
@@ -16,11 +16,14 @@ Fase 1 (Fundação), etapa 1: repositório, documentação versionada e pipeline
 
 ## Em andamento
 
-- RF-02 (login e logout com sessão no servidor e bloqueio progressivo), em revisão por PR.
+- RF-02 (login e logout com sessão no servidor e bloqueio progressivo), PR #7 com CI verde, aguardando merge.
+- Front-end React com TypeScript (etapa 6): início, cadastro, confirmação de e-mail, login e área da conta. ADR-0005 proposta.
 
 ## Ainda não iniciado
 
-- Esqueleto do frontend (React com TypeScript).
+- Incluir o job do front-end no ruleset da `main` (ação do Marcelo, depois do merge da etapa 6).
+- Teste ponta a ponta no navegador dentro do CI (hoje roda localmente).
+- Textos dos Termos de Uso e da Política de Privacidade (hoje só há a versão "rascunho").
 - RF-03 a RF-16 do módulo A.
 - Limite por IP nas rotas públicas (parte restante do RNF-03).
 - Auditoria (RF-15), necessária para completar o CA-06.
