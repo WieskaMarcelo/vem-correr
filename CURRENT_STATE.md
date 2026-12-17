@@ -12,11 +12,11 @@ Fase 1 (Fundação), etapa 6: primeiro site navegável (front-end ligado ao RF-0
 - ADR-0001 a ADR-0004 aceitas.
 - Esqueleto do backend e pipeline de CI com quality gates (PR #1).
 - RF-01 completo: domínio, persistência e rotas HTTP (PRs #3, #4 e #6).
+- RF-02 completo: login e logout com sessão no servidor e bloqueio progressivo (PR #7). Falta a auditoria do CA-06 (RF-15).
 - Proteção da `main` por ruleset (PR e CI obrigatórios).
 
 ## Em andamento
 
-- RF-02 (login e logout com sessão no servidor e bloqueio progressivo), PR #7 com CI verde, aguardando merge.
 - Front-end React com TypeScript (etapa 6): início, cadastro, confirmação de e-mail, login e área da conta. ADR-0005 proposta.
 
 ## Ainda não iniciado
