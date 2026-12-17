@@ -47,7 +47,10 @@ uv run mypy                  # tipos
 uv run lint-imports          # fronteiras de arquitetura
 uv run pytest                # testes com cobertura
 uv run alembic upgrade head  # aplica migrações (usa DATABASE_URL)
+uv run uvicorn vem_correr.app:create_app --factory --reload  # API local (variáveis em .env.example)
 ```
+
+Em desenvolvimento, os e-mails são gravados em `backend/.dev-outbox/` (nunca no log).
 
 ## Relatório obrigatório ao fim de cada etapa
 
