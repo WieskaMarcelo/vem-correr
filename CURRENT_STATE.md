@@ -4,12 +4,12 @@
 
 ## Fase atual
 
-Fase 1 (Fundação), etapa 10: convites por e-mail (RF-08).
+Fase 1 (Fundação), etapa 11: membros, papéis e desligamento (RF-09, RF-10).
 
 ## Pronto
 
 - Especificação da Fase 0 aprovada e convertida para `docs/`.
-- ADR-0001 a ADR-0006 aceitas.
+- ADR-0001 a ADR-0007 aceitas.
 - Esqueleto do backend e pipeline de CI com quality gates (PR #1).
 - RF-01 completo: domínio, persistência e rotas HTTP (PRs #3, #4 e #6).
 - RF-02 completo: login e logout com sessão no servidor e bloqueio progressivo (PR #7).
@@ -18,17 +18,20 @@ Fase 1 (Fundação), etapa 10: convites por e-mail (RF-08).
 - RF-03 recuperação de senha com telas (PR #15).
 - Auditoria (RF-15) de login e recuperação de senha, e limite por IP (RNF-03), com os números aceitos (PR #17).
 - RF-06 e RF-07: organizações com RLS e papel de banco sem privilégios, tela Minhas organizações (PR #19).
+- RF-08 convites por e-mail com telas (PR #20).
+- RF-17 Entrar com Google registrado, ADR-0007 aceita (PR #21); implementação depois do e-mail real.
 
 ## Em andamento
 
-- RF-08 convites por e-mail com telas (convidar, cancelar, aceitar pelo link), em revisão por PR.
+- RF-09 e RF-10: lista de membros, mudança de papel, remoção e saída, em revisão por PR.
 
 ## Ainda não iniciado
 
 - Incluir o job do front-end no ruleset da `main` (ação do Marcelo).
 - Teste ponta a ponta no navegador dentro do CI (hoje roda localmente).
 - Textos dos Termos de Uso e da Política de Privacidade (hoje só há a versão "rascunho").
-- RF-09 (desligamento e mudança de papel, inclui o CA-08), RF-10 (matriz de permissões).
+- Matriz completa do RF-10 com um teste por célula (CA-20) quando os módulos de pessoas e treinos existirem.
+- RF-17 Entrar com Google (depois do e-mail real).
 - RF-04, RF-05, RF-12 a RF-14 e RF-16 do módulo A (RF-15 parcial: só os eventos que já existem).
 - Auditoria dos eventos de organização, convites, papéis, exportação e exclusão (entram com o RF-06 em diante).
 - ADR de hospedagem e provedor de nuvem (prevista na ADR-0001).
@@ -40,4 +43,4 @@ Fase 1 (Fundação), etapa 10: convites por e-mail (RF-08).
 
 ## Último relatório
 
-[`docs/reports/2026-12-18-fase-1-etapa-10.md`](docs/reports/2026-12-18-fase-1-etapa-10.md)
+[`docs/reports/2026-12-18-fase-1-etapa-11.md`](docs/reports/2026-12-18-fase-1-etapa-11.md)

@@ -27,7 +27,7 @@ O módulo A responde a três perguntas em toda requisição: quem é você (aute
 - **RF-06 Criar organização**: um usuário cria uma organização e passa a ser seu Owner. Toda organização tem sempre pelo menos um Owner.
 - **RF-07 Várias organizações**: um usuário pode ter vínculos com várias organizações e escolhe qual está ativa. Trocar de organização não exige novo login.
 - **RF-08 Convite**: Owner (e Coach, para atletas) convida por e-mail, definindo o papel. O convite expira em 7 dias, é de uso único e pode ser cancelado. *Detalhado em 2026-12-18 (aceito pelo Marcelo):* o convite fica preso ao e-mail convidado e só é aceito por quem entrou com essa conta (quem não tem conta se cadastra e volta ao link); convidar de novo o mesmo e-mail na mesma organização cancela o link anterior; quem já é membro não é convidado; o Owner cancela qualquer convite e o Coach só os de atleta; ao aceitar, a organização passa a ser a ativa; criar, aceitar e cancelar ficam na auditoria.
-- **RF-09 Desligamento**: Owner remove um vínculo ou muda o papel de alguém. O acesso é perdido na próxima requisição, sem esperar a sessão expirar. Os dados criados pela pessoa continuam na organização.
+- **RF-09 Desligamento**: Owner remove um vínculo ou muda o papel de alguém. O acesso é perdido na próxima requisição, sem esperar a sessão expirar. Os dados criados pela pessoa continuam na organização. *Implementado em 2026-12-18:* pela negação por padrão do RF-10, só o Owner remove ou muda papéis (inclusive de atletas); quem sai da organização ativa deixa de tê-la em uso; remover e sair pedem confirmação na tela.
 
 ### Autorização (RBAC) e isolamento
 

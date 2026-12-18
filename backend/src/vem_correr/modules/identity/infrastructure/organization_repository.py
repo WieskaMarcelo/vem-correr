@@ -4,11 +4,13 @@ As consultas filtram por usuário na aplicação, e o banco filtra de novo pelas
 políticas RLS: são as duas camadas do RNF-04. Se uma falhar, a outra segura.
 """
 
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Connection, Row, insert, select
+from sqlalchemy import Connection, Row, delete, func, insert, select, update
 
 from vem_correr.modules.identity.domain.organization import (
+    Member,
     Membership,
     MyOrganization,
     Organization,
@@ -16,12 +18,36 @@ from vem_correr.modules.identity.domain.organization import (
     OrganizationStatus,
     Role,
 )
-from vem_correr.modules.identity.infrastructure.tables import memberships, organizations
+from vem_correr.modules.identity.domain.value_objects import EmailAddress, PersonName
+from vem_correr.modules.identity.infrastructure.tables import memberships, organizations, users
 from vem_correr.modules.identity.infrastructure.tenant_context import set_tenant_organization
 
 _MINE = select(organizations, memberships.c.role).join(
     memberships, memberships.c.organization_id == organizations.c.id
 )
+
+
+# Usuários ficam fora do tenant (sem RLS); o filtro por organização vem dos vínculos,
+# que têm RLS. Só o nome e o e-mail saem da tabela de usuários.
+_MEMBERS = select(
+    memberships.c.id.label("membership_id"),
+    memberships.c.user_id,
+    memberships.c.role,
+    memberships.c.created_at,
+    users.c.name,
+    users.c.email,
+).join(users, users.c.id == memberships.c.user_id)
+
+
+def _to_member(row: Any) -> Member:
+    return Member(
+        membership_id=row.membership_id,
+        user_id=row.user_id,
+        name=PersonName(row.name),
+        email=EmailAddress(row.email),
+        role=Role(row.role),
+        since=row.created_at,
+    )
 
 
 def _to_mine(row: Row[tuple[object, ...]]) -> MyOrganization:
@@ -77,3 +103,37 @@ class SqlAlchemyOrganizationRepository:
             )
         ).one_or_none()
         return _to_mine(row) if row else None
+
+    def list_members(self, organization_id: UUID, roles: frozenset[Role]) -> list[Member]:
+        rows = self._conn.execute(
+            _MEMBERS.where(memberships.c.organization_id == organization_id)
+            .where(memberships.c.role.in_([r.value for r in roles]))
+            .order_by(users.c.name)
+        ).all()
+        return [_to_member(row) for row in rows]
+
+    def get_member(self, organization_id: UUID, membership_id: UUID) -> Member | None:
+        row = self._conn.execute(
+            _MEMBERS.where(memberships.c.organization_id == organization_id).where(
+                memberships.c.id == membership_id
+            )
+        ).one_or_none()
+        return _to_member(row) if row else None
+
+    def count_owners(self, organization_id: UUID) -> int:
+        return int(
+            self._conn.execute(
+                select(func.count())
+                .select_from(memberships)
+                .where(memberships.c.organization_id == organization_id)
+                .where(memberships.c.role == Role.OWNER.value)
+            ).scalar_one()
+        )
+
+    def change_role(self, membership_id: UUID, role: Role) -> None:
+        self._conn.execute(
+            update(memberships).where(memberships.c.id == membership_id).values(role=role.value)
+        )
+
+    def remove_member(self, membership_id: UUID) -> None:
+        self._conn.execute(delete(memberships).where(memberships.c.id == membership_id))

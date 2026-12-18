@@ -31,6 +31,12 @@ from vem_correr.modules.identity.application.invitations import (
     InviteMember,
     ListInvitations,
 )
+from vem_correr.modules.identity.application.members import (
+    ChangeMemberRole,
+    LeaveOrganization,
+    ListMembers,
+    RemoveMember,
+)
 from vem_correr.modules.identity.application.organizations import (
     CreateOrganization,
     ListMyOrganizations,
@@ -200,6 +206,42 @@ class FakeUseCases:
             sessions=self.sessions,
             tenant=self.tenant,
             tokens=self.amb.tokens,
+            clock=self.clock,
+            audit=self.audit,
+        )
+
+    @contextmanager
+    def list_members(self, user_id: UUID) -> Iterator[ListMembers]:
+        self.tenant_users.append(user_id)
+        yield ListMembers(organizations=self.organizations, tenant=self.tenant)
+
+    @contextmanager
+    def change_member_role(self, user_id: UUID) -> Iterator[ChangeMemberRole]:
+        self.tenant_users.append(user_id)
+        yield ChangeMemberRole(
+            organizations=self.organizations,
+            tenant=self.tenant,
+            clock=self.clock,
+            audit=self.audit,
+        )
+
+    @contextmanager
+    def remove_member(self, user_id: UUID) -> Iterator[RemoveMember]:
+        self.tenant_users.append(user_id)
+        yield RemoveMember(
+            organizations=self.organizations,
+            tenant=self.tenant,
+            clock=self.clock,
+            audit=self.audit,
+        )
+
+    @contextmanager
+    def leave_organization(self, user_id: UUID) -> Iterator[LeaveOrganization]:
+        self.tenant_users.append(user_id)
+        yield LeaveOrganization(
+            organizations=self.organizations,
+            sessions=self.sessions,
+            tenant=self.tenant,
             clock=self.clock,
             audit=self.audit,
         )

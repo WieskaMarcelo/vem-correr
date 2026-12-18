@@ -27,7 +27,7 @@ export class ApiError extends Error {
 export const GENERIC_ERROR_MESSAGE =
   'Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.';
 
-type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;

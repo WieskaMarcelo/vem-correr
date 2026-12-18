@@ -20,6 +20,12 @@ from vem_correr.modules.identity.application.invitations import (
     InviteMember,
     ListInvitations,
 )
+from vem_correr.modules.identity.application.members import (
+    ChangeMemberRole,
+    LeaveOrganization,
+    ListMembers,
+    RemoveMember,
+)
 from vem_correr.modules.identity.application.organizations import (
     CreateOrganization,
     ListMyOrganizations,
@@ -63,6 +69,8 @@ from vem_correr.modules.identity.domain.errors import (
     InvalidPasswordResetTokenError,
     InvalidVerificationTokenError,
     InvitationNotFoundError,
+    LastOwnerError,
+    MemberNotFoundError,
     NoActiveOrganizationError,
     NotAuthenticatedError,
     OrganizationNotFoundError,
@@ -71,7 +79,7 @@ from vem_correr.modules.identity.domain.errors import (
     WeakPasswordError,
 )
 from vem_correr.modules.identity.domain.invitation import Invitation
-from vem_correr.modules.identity.domain.organization import MyOrganization, Role
+from vem_correr.modules.identity.domain.organization import Member, MyOrganization, Role
 from vem_correr.modules.identity.domain.session import SESSION_IDLE_TIMEOUT
 from vem_correr.modules.identity.domain.user import User
 from vem_correr.modules.identity.domain.value_objects import LegalDocument
@@ -110,6 +118,8 @@ _ERROR_CODES: dict[type[IdentityError], tuple[int, str]] = {
     AlreadyMemberError: (409, "already_member"),
     InvalidInvitationTokenError: (400, "invalid_invitation"),
     ExpiredInvitationError: (400, "expired_invitation"),
+    MemberNotFoundError: (404, "member_not_found"),
+    LastOwnerError: (409, "last_owner"),
     TooManyLoginAttemptsError: (429, "too_many_login_attempts"),
     TooManyRequestsError: (429, "too_many_requests"),
 }
@@ -139,6 +149,10 @@ class IdentityUseCases(Protocol):
     def list_invitations(self, user: User) -> AbstractContextManager[ListInvitations]: ...
     def cancel_invitation(self, user: User) -> AbstractContextManager[CancelInvitation]: ...
     def accept_invitation(self, user: User) -> AbstractContextManager[AcceptInvitation]: ...
+    def list_members(self, user_id: UUID) -> AbstractContextManager[ListMembers]: ...
+    def change_member_role(self, user_id: UUID) -> AbstractContextManager[ChangeMemberRole]: ...
+    def remove_member(self, user_id: UUID) -> AbstractContextManager[RemoveMember]: ...
+    def leave_organization(self, user_id: UUID) -> AbstractContextManager[LeaveOrganization]: ...
 
 
 # Limites de tamanho no corpo protegem o servidor de payloads gigantes;
@@ -245,6 +259,32 @@ class InvitationResponse(BaseModel):
 
 class InvitationsResponse(BaseModel):
     invitations: list[InvitationResponse]
+
+
+class RoleChange(BaseModel):
+    role: Role
+
+
+class MemberResponse(BaseModel):
+    id: str
+    name: str
+    email: str
+    role: str
+    since: str
+
+    @classmethod
+    def from_member(cls, member: Member) -> "MemberResponse":
+        return cls(
+            id=str(member.membership_id),
+            name=member.name.value,
+            email=member.email.value,
+            role=member.role.value,
+            since=member.since.isoformat(),
+        )
+
+
+class MembersResponse(BaseModel):
+    members: list[MemberResponse]
 
 
 class LegalDocumentsResponse(BaseModel):
@@ -534,5 +574,73 @@ def build_identity_router(use_cases: IdentityUseCases) -> APIRouter:
         except IdentityError as error:
             return _error_response(error)
         return OrganizationResponse.from_mine(joined)
+
+    @router.get("/members", response_model=MembersResponse)
+    def list_members(
+        vc_session: str | None = Cookie(default=None, max_length=512),
+    ) -> MembersResponse | JSONResponse:
+        try:
+            current = authenticated(vc_session)
+            with use_cases.list_members(current.user.id) as list_all:
+                members = list_all.execute(user_id=current.user.id, session=current.session)
+        except IdentityError as error:
+            return _error_response(error)
+        return MembersResponse(members=[MemberResponse.from_member(m) for m in members])
+
+    # Declarada antes de /members/{membership_id}: "me" não é um id.
+    @router.delete("/members/me", status_code=status.HTTP_204_NO_CONTENT)
+    def leave_organization(
+        request: Request,
+        vc_session: str | None = Cookie(default=None, max_length=512),
+    ) -> Response:
+        try:
+            current = authenticated(vc_session)
+            with use_cases.leave_organization(current.user.id) as leave:
+                leave.execute(
+                    user_id=current.user.id, session=current.session, ip=_client_ip(request)
+                )
+        except IdentityError as error:
+            return _error_response(error)
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    @router.patch("/members/{membership_id}", response_model=MemberResponse)
+    def change_member_role(
+        membership_id: UUID,
+        body: RoleChange,
+        request: Request,
+        vc_session: str | None = Cookie(default=None, max_length=512),
+    ) -> MemberResponse | JSONResponse:
+        try:
+            current = authenticated(vc_session)
+            with use_cases.change_member_role(current.user.id) as change:
+                member = change.execute(
+                    user_id=current.user.id,
+                    session=current.session,
+                    membership_id=membership_id,
+                    role=body.role,
+                    ip=_client_ip(request),
+                )
+        except IdentityError as error:
+            return _error_response(error)
+        return MemberResponse.from_member(member)
+
+    @router.delete("/members/{membership_id}", status_code=status.HTTP_204_NO_CONTENT)
+    def remove_member(
+        membership_id: UUID,
+        request: Request,
+        vc_session: str | None = Cookie(default=None, max_length=512),
+    ) -> Response:
+        try:
+            current = authenticated(vc_session)
+            with use_cases.remove_member(current.user.id) as remove:
+                remove.execute(
+                    user_id=current.user.id,
+                    session=current.session,
+                    membership_id=membership_id,
+                    ip=_client_ip(request),
+                )
+        except IdentityError as error:
+            return _error_response(error)
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     return router
