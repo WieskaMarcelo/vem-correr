@@ -100,6 +100,12 @@ class Login:
             return None
 
 
+@dataclass(frozen=True, slots=True)
+class Authenticated:
+    user: User
+    session: Session
+
+
 class Authenticate:
     """Resolve o cookie de sessão em um usuário ativo, a cada requisição (ADR-0003)."""
 
@@ -116,7 +122,7 @@ class Authenticate:
         self._tokens = tokens
         self._clock = clock
 
-    def execute(self, raw_session_token: str) -> User:
+    def execute(self, raw_session_token: str) -> Authenticated:
         now = self._clock.now()
         session = self._sessions.get_by_token_hash(self._tokens.hash(raw_session_token))
         if session is None:
@@ -130,7 +136,7 @@ class Authenticate:
             raise NotAuthenticatedError()
         session.touch(now)
         self._sessions.save(session)
-        return user
+        return Authenticated(user=user, session=session)
 
 
 class Logout:

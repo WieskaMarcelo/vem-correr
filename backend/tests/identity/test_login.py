@@ -149,7 +149,7 @@ def test_authenticate_devolve_o_usuario_e_renova_a_sessao() -> None:
     token = amb.login().execute("ana@exemplo.com", SENHA_BOA).raw_session_token
     depois = FixedClock(amb.clock.now() + timedelta(days=20))
 
-    usuario = amb.authenticate(depois).execute(token)
+    usuario = amb.authenticate(depois).execute(token).user
 
     assert usuario.email.value == "ana@exemplo.com"
     sessao = amb.sessions.get_by_token_hash(amb.tokens.hash(token))

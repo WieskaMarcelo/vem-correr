@@ -26,7 +26,8 @@ def limpo(engine: Engine) -> Iterator[None]:
         with engine.begin() as conn:
             conn.execute(
                 text(
-                    "TRUNCATE identity.rate_limit_hits, identity.audit_events,"
+                    "TRUNCATE identity.memberships, identity.organizations,"
+                    " identity.rate_limit_hits, identity.audit_events,"
                     " identity.sessions, identity.login_failures,"
                     " identity.consents, identity.users"
                 )
@@ -43,7 +44,7 @@ def outbox(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def client(engine: Engine, database_url: str, outbox: Path, limpo: None) -> TestClient:
+def client(app_engine: Engine, database_url: str, outbox: Path, limpo: None) -> TestClient:
     settings = Settings(
         database_url=database_url,
         email_backend="file",
@@ -54,7 +55,7 @@ def client(engine: Engine, database_url: str, outbox: Path, limpo: None) -> Test
     )
     app = create_app(
         settings,
-        engine=engine,
+        engine=app_engine,
         breached_passwords=FakeBreachedPasswordChecker({"1234567890"}),
     )
     return TestClient(app, base_url="https://testserver")
@@ -268,3 +269,39 @@ def test_rnf03_limite_por_ip_nas_rotas_que_enviam_email(client: TestClient) -> N
     assert int(bloqueada.headers["Retry-After"]) > 0
     assert _cadastrar(client, "nova@exemplo.com") == 429
     assert _login(client) != 429  # o login tem limite próprio
+
+
+def test_ca07_organizacao_ponta_a_ponta_com_rls(
+    client: TestClient, outbox: Path, engine: Engine
+) -> None:
+    _cadastrar(client)
+    _confirmar(client, outbox)
+    assert _login(client) == 200
+
+    criada = client.post("/v1/identity/organizations", json={"name": "Pace Certo"})
+    assert criada.status_code == 201
+    org = criada.json()
+    assert org["role"] == "owner"
+
+    lista = client.get("/v1/identity/organizations").json()
+    assert lista == {"organizations": [org], "active_organization_id": org["id"]}
+
+    # RF-11: organização inexistente ou alheia responde "não encontrado".
+    alheia = client.put(
+        "/v1/identity/sessions/current/active-organization",
+        json={"organization_id": "00000000-0000-4000-8000-000000000000"},
+    )
+    assert alheia.status_code == 404
+    trocar = client.put(
+        "/v1/identity/sessions/current/active-organization", json={"organization_id": org["id"]}
+    )
+    assert trocar.status_code == 200
+
+    with engine.connect() as conn:
+        evento = conn.execute(
+            text(
+                "SELECT organization_id::text, user_id IS NOT NULL FROM identity.audit_events"
+                " WHERE action = 'organization_created'"
+            )
+        ).one()
+    assert tuple(evento) == (org["id"], True)

@@ -103,6 +103,18 @@ class TooManyRequestsError(IdentityError):
         )
 
 
+class InvalidOrganizationNameError(IdentityError):
+    def __init__(self) -> None:
+        super().__init__("Informe um nome de organização com 2 a 120 caracteres.")
+
+
+class OrganizationNotFoundError(IdentityError):
+    """RF-11: a mesma resposta para organização inexistente e para a de outra pessoa."""
+
+    def __init__(self) -> None:
+        super().__init__("Organização não encontrada.")
+
+
 def _describe_wait(seconds: int) -> str:
     if seconds < 60:
         return "1 segundo" if seconds == 1 else f"{seconds} segundos"

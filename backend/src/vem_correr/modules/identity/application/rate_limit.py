@@ -23,7 +23,7 @@ class RateLimitBucket(StrEnum):
     LOGIN = "login"
 
 
-# Propostos em 2026-12-18, aguardando confirmação do Marcelo: (pedidos aceitos, janela).
+# Aceitos pelo Marcelo em 2026-12-18: (pedidos aceitos, janela).
 LIMITS: dict[RateLimitBucket, tuple[int, timedelta]] = {
     RateLimitBucket.ACCOUNT_EMAILS: (10, timedelta(minutes=15)),
     RateLimitBucket.LOGIN: (30, timedelta(minutes=15)),

@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from vem_correr.modules.identity.domain.audit import AuditAction, AuditEvent
+from vem_correr.modules.identity.domain.organization import Membership, MyOrganization, Organization
 from vem_correr.modules.identity.domain.session import Session
 from vem_correr.modules.identity.domain.user import User
 from vem_correr.modules.identity.domain.value_objects import EmailAddress, LegalDocument
@@ -174,3 +175,32 @@ class InMemoryRequestLog:
     def add(self, bucket: str, key: str, at: datetime, *, prune_before: datetime) -> None:
         kept = [h for h in self.hits.get((bucket, key), []) if h > prune_before]
         self.hits[(bucket, key)] = [*kept, at]
+
+
+class InMemoryOrganizationRepository:
+    """Guarda organizações e vínculos; consulta sempre a partir do usuário (RF-11)."""
+
+    def __init__(self) -> None:
+        self.organizations: dict[UUID, Organization] = {}
+        self.memberships: list[Membership] = []
+
+    def add(self, organization: Organization, owner: Membership) -> None:
+        self.organizations[organization.id] = organization
+        self.memberships.append(owner)
+
+    def add_member(self, membership: Membership) -> None:
+        """Atalho de teste: convites só chegam com o RF-08."""
+        self.memberships.append(membership)
+
+    def list_for_user(self, user_id: UUID) -> list[MyOrganization]:
+        return [
+            MyOrganization(self.organizations[m.organization_id], m.role)
+            for m in self.memberships
+            if m.user_id == user_id
+        ]
+
+    def get_for_member(self, organization_id: UUID, user_id: UUID) -> MyOrganization | None:
+        return next(
+            (o for o in self.list_for_user(user_id) if o.organization.id == organization_id),
+            None,
+        )

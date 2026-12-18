@@ -1,4 +1,4 @@
-"""Rotas HTTP do módulo de identidade (RF-01, RF-02, RF-03).
+"""Rotas HTTP do módulo de identidade (RF-01, RF-02, RF-03, RF-06, RF-07).
 
 A interface não conhece banco, e-mail nem hash: recebe os casos de uso prontos de
 uma fábrica (IdentityUseCases), montada fora das camadas, no composition root.
@@ -7,12 +7,18 @@ Cada uso é um gerenciador de contexto, que delimita a transação da requisiç�
 
 from contextlib import AbstractContextManager
 from typing import Protocol
+from uuid import UUID
 
 from fastapi import APIRouter, Cookie, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from vem_correr.modules.identity.application.confirm_email import ConfirmEmail
+from vem_correr.modules.identity.application.organizations import (
+    CreateOrganization,
+    ListMyOrganizations,
+    SwitchActiveOrganization,
+)
 from vem_correr.modules.identity.application.password_reset import (
     RequestPasswordReset,
     ResetPassword,
@@ -27,7 +33,12 @@ from vem_correr.modules.identity.application.register_user import (
     RegisterUserCommand,
 )
 from vem_correr.modules.identity.application.resend_verification import ResendVerification
-from vem_correr.modules.identity.application.sessions import Authenticate, Login, Logout
+from vem_correr.modules.identity.application.sessions import (
+    Authenticate,
+    Authenticated,
+    Login,
+    Logout,
+)
 from vem_correr.modules.identity.domain.errors import (
     BreachedPasswordError,
     ConsentRequiredError,
@@ -38,13 +49,16 @@ from vem_correr.modules.identity.domain.errors import (
     InvalidCredentialsError,
     InvalidEmailError,
     InvalidNameError,
+    InvalidOrganizationNameError,
     InvalidPasswordResetTokenError,
     InvalidVerificationTokenError,
     NotAuthenticatedError,
+    OrganizationNotFoundError,
     TooManyLoginAttemptsError,
     TooManyRequestsError,
     WeakPasswordError,
 )
+from vem_correr.modules.identity.domain.organization import MyOrganization
 from vem_correr.modules.identity.domain.session import SESSION_IDLE_TIMEOUT
 from vem_correr.modules.identity.domain.user import User
 from vem_correr.modules.identity.domain.value_objects import LegalDocument
@@ -68,6 +82,7 @@ _ERROR_CODES: dict[type[IdentityError], tuple[int, str]] = {
     InvalidEmailError: (422, "invalid_email"),
     InvalidNameError: (422, "invalid_name"),
     ConsentRequiredError: (422, "consent_required"),
+    InvalidOrganizationNameError: (422, "invalid_organization_name"),
     InvalidVerificationTokenError: (400, "invalid_verification_token"),
     ExpiredVerificationTokenError: (400, "expired_verification_token"),
     InvalidPasswordResetTokenError: (400, "invalid_password_reset_token"),
@@ -75,6 +90,7 @@ _ERROR_CODES: dict[type[IdentityError], tuple[int, str]] = {
     InvalidCredentialsError: (401, "invalid_credentials"),
     NotAuthenticatedError: (401, "not_authenticated"),
     EmailNotVerifiedError: (403, "email_not_verified"),
+    OrganizationNotFoundError: (404, "organization_not_found"),
     TooManyLoginAttemptsError: (429, "too_many_login_attempts"),
     TooManyRequestsError: (429, "too_many_requests"),
 }
@@ -91,6 +107,15 @@ class IdentityUseCases(Protocol):
     def request_password_reset(self) -> AbstractContextManager[RequestPasswordReset]: ...
     def reset_password(self) -> AbstractContextManager[ResetPassword]: ...
     def throttle(self) -> AbstractContextManager[ThrottleRequests]: ...
+    # Os casos de uso de organização recebem quem está logado, porque a transação
+    # abre o contexto do banco (RLS) em nome dessa pessoa (ADR-0006).
+    def create_organization(self, user_id: UUID) -> AbstractContextManager[CreateOrganization]: ...
+    def list_my_organizations(
+        self, user_id: UUID
+    ) -> AbstractContextManager[ListMyOrganizations]: ...
+    def switch_active_organization(
+        self, user_id: UUID
+    ) -> AbstractContextManager[SwitchActiveOrganization]: ...
 
 
 # Limites de tamanho no corpo protegem o servidor de payloads gigantes;
@@ -141,6 +166,33 @@ class LoginResponse(BaseModel):
 
 class MessageResponse(BaseModel):
     detail: str
+
+
+class OrganizationCreation(BaseModel):
+    name: str = Field(max_length=1000)
+
+
+class ActiveOrganizationChange(BaseModel):
+    organization_id: UUID
+
+
+class OrganizationResponse(BaseModel):
+    id: str
+    name: str
+    role: str
+
+    @classmethod
+    def from_mine(cls, mine: MyOrganization) -> "OrganizationResponse":
+        return cls(
+            id=str(mine.organization.id),
+            name=mine.organization.name.value,
+            role=mine.role.value,
+        )
+
+
+class MyOrganizationsResponse(BaseModel):
+    organizations: list[OrganizationResponse]
+    active_organization_id: str | None
 
 
 class LegalDocumentsResponse(BaseModel):
@@ -284,17 +336,77 @@ def build_identity_router(use_cases: IdentityUseCases) -> APIRouter:
             )
         )
 
+    def authenticated(vc_session: str | None) -> Authenticated:
+        """Resolve o cookie em pessoa e sessão; levanta NotAuthenticatedError se não der."""
+        if not vc_session:
+            raise NotAuthenticatedError()
+        with use_cases.authenticate() as authenticate:
+            return authenticate.execute(vc_session)
+
     @router.get("/me", response_model=UserResponse)
     def me(
         vc_session: str | None = Cookie(default=None, max_length=512),
     ) -> UserResponse | JSONResponse:
         try:
-            if not vc_session:
-                raise NotAuthenticatedError()
-            with use_cases.authenticate() as authenticate:
-                user = authenticate.execute(vc_session)
+            current = authenticated(vc_session)
         except IdentityError as error:
             return _error_response(error)
-        return UserResponse.from_user(user)
+        return UserResponse.from_user(current.user)
+
+    @router.get("/organizations", response_model=MyOrganizationsResponse)
+    def list_organizations(
+        vc_session: str | None = Cookie(default=None, max_length=512),
+    ) -> MyOrganizationsResponse | JSONResponse:
+        try:
+            current = authenticated(vc_session)
+            with use_cases.list_my_organizations(current.user.id) as list_mine:
+                mine = list_mine.execute(user_id=current.user.id, session=current.session)
+        except IdentityError as error:
+            return _error_response(error)
+        active = mine.active_organization_id
+        return MyOrganizationsResponse(
+            organizations=[OrganizationResponse.from_mine(o) for o in mine.organizations],
+            active_organization_id=str(active) if active else None,
+        )
+
+    @router.post(
+        "/organizations",
+        status_code=status.HTTP_201_CREATED,
+        response_model=OrganizationResponse,
+    )
+    def create_organization(
+        body: OrganizationCreation,
+        request: Request,
+        vc_session: str | None = Cookie(default=None, max_length=512),
+    ) -> OrganizationResponse | JSONResponse:
+        try:
+            current = authenticated(vc_session)
+            with use_cases.create_organization(current.user.id) as create:
+                created = create.execute(
+                    user_id=current.user.id,
+                    session=current.session,
+                    name=body.name,
+                    ip=_client_ip(request),
+                )
+        except IdentityError as error:
+            return _error_response(error)
+        return OrganizationResponse.from_mine(created)
+
+    @router.put("/sessions/current/active-organization", response_model=OrganizationResponse)
+    def switch_active_organization(
+        body: ActiveOrganizationChange,
+        vc_session: str | None = Cookie(default=None, max_length=512),
+    ) -> OrganizationResponse | JSONResponse:
+        try:
+            current = authenticated(vc_session)
+            with use_cases.switch_active_organization(current.user.id) as switch:
+                active = switch.execute(
+                    user_id=current.user.id,
+                    session=current.session,
+                    organization_id=body.organization_id,
+                )
+        except IdentityError as error:
+            return _error_response(error)
+        return OrganizationResponse.from_mine(active)
 
     return router

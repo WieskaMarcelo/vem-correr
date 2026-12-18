@@ -8,10 +8,16 @@ import-linter continue impedindo que a interface dependa da infraestrutura.
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
+from uuid import UUID
 
-from sqlalchemy import Engine
+from sqlalchemy import Connection, Engine
 
 from vem_correr.modules.identity.application.confirm_email import ConfirmEmail
+from vem_correr.modules.identity.application.organizations import (
+    CreateOrganization,
+    ListMyOrganizations,
+    SwitchActiveOrganization,
+)
 from vem_correr.modules.identity.application.password_reset import (
     RequestPasswordReset,
     ResetPassword,
@@ -28,6 +34,9 @@ from vem_correr.modules.identity.application.resend_verification import ResendVe
 from vem_correr.modules.identity.application.sessions import Authenticate, Login, Logout
 from vem_correr.modules.identity.domain.audit import AuditEvent
 from vem_correr.modules.identity.infrastructure.audit_log import SqlAlchemyAuditLog
+from vem_correr.modules.identity.infrastructure.organization_repository import (
+    SqlAlchemyOrganizationRepository,
+)
 from vem_correr.modules.identity.infrastructure.request_log import SqlAlchemyRequestLog
 from vem_correr.modules.identity.infrastructure.security import (
     Argon2PasswordHasher,
@@ -37,6 +46,7 @@ from vem_correr.modules.identity.infrastructure.session_repository import (
     SqlAlchemyLoginAttempts,
     SqlAlchemySessionRepository,
 )
+from vem_correr.modules.identity.infrastructure.tenant_context import set_tenant_user
 from vem_correr.modules.identity.infrastructure.user_repository import (
     SqlAlchemyUserRepository,
 )
@@ -198,3 +208,34 @@ class SqlIdentityUseCases:
         # Transação própria: o pedido conta mesmo que a rota depois termine em erro.
         with self._engine.begin() as conn:
             yield ThrottleRequests(requests=SqlAlchemyRequestLog(conn), clock=self._clock)
+
+    @contextmanager
+    def _as_user(self, user_id: UUID) -> Iterator[Connection]:
+        """Transação com o contexto da pessoa logada (ADR-0006, SET LOCAL)."""
+        with self._engine.begin() as conn:
+            set_tenant_user(conn, user_id)
+            yield conn
+
+    @contextmanager
+    def create_organization(self, user_id: UUID) -> Iterator[CreateOrganization]:
+        with self._as_user(user_id) as conn:
+            # Auditoria na mesma transação: só fica registrada se a criação valer (CA-07).
+            yield CreateOrganization(
+                organizations=SqlAlchemyOrganizationRepository(conn),
+                sessions=SqlAlchemySessionRepository(conn),
+                clock=self._clock,
+                audit=SqlAlchemyAuditLog(conn),
+            )
+
+    @contextmanager
+    def list_my_organizations(self, user_id: UUID) -> Iterator[ListMyOrganizations]:
+        with self._as_user(user_id) as conn:
+            yield ListMyOrganizations(organizations=SqlAlchemyOrganizationRepository(conn))
+
+    @contextmanager
+    def switch_active_organization(self, user_id: UUID) -> Iterator[SwitchActiveOrganization]:
+        with self._as_user(user_id) as conn:
+            yield SwitchActiveOrganization(
+                organizations=SqlAlchemyOrganizationRepository(conn),
+                sessions=SqlAlchemySessionRepository(conn),
+            )
