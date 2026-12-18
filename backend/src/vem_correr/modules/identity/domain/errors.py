@@ -78,3 +78,15 @@ class TooManyLoginAttemptsError(IdentityError):
 class NotAuthenticatedError(IdentityError):
     def __init__(self) -> None:
         super().__init__("Sessão inválida ou expirada. Entre novamente.")
+
+
+class InvalidPasswordResetTokenError(IdentityError):
+    def __init__(self) -> None:
+        super().__init__(
+            "Link de redefinição de senha inválido ou já utilizado. Peça um novo link."
+        )
+
+
+class ExpiredPasswordResetTokenError(IdentityError):
+    def __init__(self) -> None:
+        super().__init__("Este link de redefinição de senha venceu. Peça um novo link.")

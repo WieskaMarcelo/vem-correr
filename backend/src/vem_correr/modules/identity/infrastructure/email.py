@@ -21,18 +21,43 @@ class FileOutboxEmailSender:
         self._base_url = app_base_url.rstrip("/")
 
     def send_verification(self, to: EmailAddress, name: str, raw_token: str) -> None:
-        self._directory.mkdir(parents=True, exist_ok=True)
-        message = {
-            "to": to.value,
-            "subject": "Confirme seu e-mail no Vem Correr",
-            "body": (
+        self._write(
+            to,
+            subject="Confirme seu e-mail no Vem Correr",
+            body=(
                 f"Olá, {name}! Para ativar sua conta, acesse: "
                 f"{self._base_url}/confirmar-email?token={raw_token} "
                 "O link vale por 24 horas."
             ),
+            raw_token=raw_token,
+            event="verification_email_written",
+        )
+
+    def send_password_reset(self, to: EmailAddress, name: str, raw_token: str) -> None:
+        self._write(
+            to,
+            subject="Redefina sua senha no Vem Correr",
+            body=(
+                f"Olá, {name}! Para criar uma nova senha, acesse: "
+                f"{self._base_url}/redefinir-senha?token={raw_token} "
+                "O link vale por 1 hora e só pode ser usado uma vez. "
+                "Se você não pediu a troca, ignore este e-mail: sua senha continua a mesma."
+            ),
+            raw_token=raw_token,
+            event="password_reset_email_written",
+        )
+
+    def _write(
+        self, to: EmailAddress, *, subject: str, body: str, raw_token: str, event: str
+    ) -> None:
+        self._directory.mkdir(parents=True, exist_ok=True)
+        message = {
+            "to": to.value,
+            "subject": subject,
+            "body": body,
             "token": raw_token,
             "created_at": datetime.now(UTC).isoformat(),
         }
         path = self._directory / f"{datetime.now(UTC):%Y%m%dT%H%M%S}-{uuid4().hex[:8]}.json"
         path.write_text(json.dumps(message, ensure_ascii=False, indent=2), encoding="utf-8")
-        logger.info("verification_email_written", extra={"outbox_file": path.name})
+        logger.info(event, extra={"outbox_file": path.name})

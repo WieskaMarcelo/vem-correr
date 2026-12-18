@@ -1,5 +1,5 @@
 /**
- * Contrato do módulo de identidade visto pelo front-end (RF-01 e RF-02).
+ * Contrato do módulo de identidade visto pelo front-end (RF-01, RF-02 e RF-03).
  * Os tipos espelham os modelos Pydantic de backend/.../identity/interface/http.py.
  */
 import { ApiError, apiRequest } from '../../shared/api/http';
@@ -63,6 +63,16 @@ export const identityApi = {
 
   async resendVerification(email: string): Promise<string> {
     return messageOf(await apiRequest('POST', `${BASE}/verification-resends`, { email }));
+  },
+
+  async requestPasswordReset(email: string): Promise<string> {
+    return messageOf(await apiRequest('POST', `${BASE}/password-resets`, { email }));
+  },
+
+  async resetPassword(token: string, password: string): Promise<string> {
+    return messageOf(
+      await apiRequest('POST', `${BASE}/password-reset-confirmations`, { token, password }),
+    );
   },
 
   async login(email: string, password: string): Promise<User> {

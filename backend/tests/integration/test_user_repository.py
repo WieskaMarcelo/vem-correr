@@ -113,3 +113,18 @@ def test_outras_violacoes_de_integridade_nao_viram_email_duplicado(
 
     with pytest.raises(IntegrityError):
         repo.add(_usuario(email="bia@exemplo.com", token="mesmo-token"))
+
+
+def test_link_de_redefinicao_persistido_e_buscado_pelo_hash(connection: Connection) -> None:
+    repo = SqlAlchemyUserRepository(connection)
+    usuario = _usuario()
+    repo.add(usuario)
+    usuario.issue_password_reset_token("reset-hash", now=AGORA)
+    repo.save(usuario)
+
+    lido = repo.get_by_password_reset_token_hash("reset-hash")
+
+    assert lido is not None
+    assert lido.id == usuario.id
+    assert lido.password_reset_expires_at == AGORA + timedelta(hours=1)
+    assert repo.get_by_password_reset_token_hash("outro-hash") is None

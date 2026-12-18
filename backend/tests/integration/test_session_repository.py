@@ -75,3 +75,20 @@ def test_apagar_usuario_apaga_suas_sessoes(connection: Connection) -> None:
     connection.execute(text("delete from identity.users where id = :id"), {"id": sessao.user_id})
 
     assert repo.get_by_token_hash("sessao-hash") is None
+
+
+def test_apagar_todas_as_sessoes_de_um_usuario(connection: Connection) -> None:
+    repo = SqlAlchemySessionRepository(connection)
+    usuarios = SqlAlchemyUserRepository(connection)
+    ana, bia = _usuario(), _usuario("bia@exemplo.com", token="token-bia")
+    usuarios.add(ana)
+    usuarios.add(bia)
+    repo.add(Session.open(user_id=ana.id, token_hash="ana-1", now=AGORA))
+    repo.add(Session.open(user_id=ana.id, token_hash="ana-2", now=AGORA))
+    repo.add(Session.open(user_id=bia.id, token_hash="bia-1", now=AGORA))
+
+    repo.delete_all_for_user(ana.id)
+
+    assert repo.get_by_token_hash("ana-1") is None
+    assert repo.get_by_token_hash("ana-2") is None
+    assert repo.get_by_token_hash("bia-1") is not None

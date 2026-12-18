@@ -26,6 +26,8 @@ interface SessionContextValue {
   signedIn: (user: User) => void;
   /** Encerra a sessão no servidor e marca que a saída foi voluntária. */
   signOut: () => Promise<void>;
+  /** A senha foi trocada e o servidor encerrou todas as sessões (RF-04). */
+  signedOutEverywhere: () => void;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -57,7 +59,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSession({ status: 'anonymous', signedOut: true });
   }, []);
 
-  const value = useMemo(() => ({ session, signedIn, signOut }), [session, signedIn, signOut]);
+  const signedOutEverywhere = useCallback(() => {
+    setSession({ status: 'anonymous' });
+  }, []);
+
+  const value = useMemo(
+    () => ({ session, signedIn, signOut, signedOutEverywhere }),
+    [session, signedIn, signOut, signedOutEverywhere],
+  );
   return <SessionContext value={value}>{children}</SessionContext>;
 }
 

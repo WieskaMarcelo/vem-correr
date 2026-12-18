@@ -41,6 +41,9 @@ users = Table(
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("email_verification_token_hash", String(128), nullable=True, unique=True),
     Column("email_verification_expires_at", DateTime(timezone=True), nullable=True),
+    # RF-03: só o hash do link de redefinição, nunca o token puro (RNF-02).
+    Column("password_reset_token_hash", String(128), nullable=True, unique=True),
+    Column("password_reset_expires_at", DateTime(timezone=True), nullable=True),
 )
 
 consents = Table(
