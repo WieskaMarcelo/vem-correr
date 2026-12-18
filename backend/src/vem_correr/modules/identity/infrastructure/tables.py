@@ -1,12 +1,14 @@
 """Tabelas do módulo de identidade (ADR-0004).
 
 Cada módulo tem seu próprio schema no PostgreSQL, e nenhum outro módulo acessa
-estas tabelas diretamente (ADR-0001). Usuários ficam fora dos tenants (ADR-0002),
-por isso estas tabelas não têm organization_id nem RLS.
+estas tabelas diretamente (ADR-0001). Usuários e sessões ficam fora dos tenants
+(ADR-0002), sem RLS. Organizações e vínculos ficam dentro, com RLS (ADR-0006): as
+políticas estão na migração 0006, porque o SQLAlchemy não as descreve.
 """
 
 from sqlalchemy import (
     BigInteger,
+    CheckConstraint,
     Column,
     DateTime,
     ForeignKey,
@@ -14,6 +16,7 @@ from sqlalchemy import (
     MetaData,
     String,
     Table,
+    UniqueConstraint,
     Uuid,
 )
 
@@ -75,7 +78,48 @@ sessions = Table(
     Column("token_hash", String(128), nullable=False, unique=True),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("last_seen_at", DateTime(timezone=True), nullable=False),
+    # RF-07: organização ativa da sessão, conferida contra os vínculos a cada uso.
+    Column(
+        "active_organization_id",
+        Uuid,
+        ForeignKey(f"{SCHEMA}.organizations.id", ondelete="SET NULL"),
+        nullable=True,
+    ),
     Index("ix_sessions_user_id", "user_id"),
+)
+
+# RF-06: o tenant. Com RLS (ADR-0006).
+organizations = Table(
+    "organizations",
+    metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("name", String(120), nullable=False),
+    Column("status", String(32), nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+
+# Vínculo pessoa-organização com papel. Com RLS (ADR-0006).
+memberships = Table(
+    "memberships",
+    metadata,
+    Column("id", Uuid, primary_key=True),
+    Column(
+        "organization_id",
+        Uuid,
+        ForeignKey(f"{SCHEMA}.organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column(
+        "user_id",
+        Uuid,
+        ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("role", String(16), nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    CheckConstraint("role IN ('owner', 'coach', 'athlete')", name="ck_memberships_role"),
+    UniqueConstraint("organization_id", "user_id", name="uq_memberships_organization_id"),
+    Index("ix_memberships_user_id", "user_id"),
 )
 
 # Falhas de login por conta (e-mail normalizado), existindo a conta ou não (RNF-03).

@@ -67,7 +67,7 @@ Os requisitos não funcionais dizem como o sistema deve se comportar, e não o q
 | --- | --- | --- | --- |
 | RNF-01 | Segurança | Senhas guardadas apenas como hash Argon2id (ou bcrypt com custo mínimo 12). Política mínima de 10 caracteres e bloqueio de senhas vazadas conhecidas | Teste automatizado inspeciona o banco; revisão de código |
 | RNF-02 | Segurança | Sessão em cookie HttpOnly, Secure e SameSite; expira após 30 dias de inatividade. Token de convite, verificação e recuperação com no mínimo 128 bits aleatórios, guardado como hash | Testes de integração; inspeção dos cabeçalhos |
-| RNF-03 | Proteção contra abuso | Limite de tentativas de login: 5 falhas por conta em 15 minutos geram atraso progressivo; limite por IP nas rotas públicas | Teste automatizado de força bruta |
+| RNF-03 | Proteção contra abuso | Limite de tentativas de login: 5 falhas por conta em 15 minutos geram atraso progressivo; limite por IP nas rotas públicas (aceito em 2026-12-18: 10 pedidos de e-mail e 30 logins por IP a cada 15 minutos) | Teste automatizado de força bruta |
 | RNF-04 | Isolamento | Isolamento entre tenants garantido em duas camadas: na aplicação e no banco (ver ADR-002). Uma falha na aplicação não pode, sozinha, vazar dados | Suíte de testes de isolamento obrigatória no CI |
 | RNF-05 | Privacidade | Logs de aplicação nunca contêm senha, token, CPF ou dado de saúde. Coleta mínima: o módulo A pede só nome e e-mail | Teste que varre logs gerados nos testes; checklist de revisão |
 | RNF-06 | Segurança | Comunicação só por HTTPS (TLS 1.2 ou superior); segredos fora do código, em variáveis de ambiente ou cofre | Varredura de segredos no CI (ex.: gitleaks) |

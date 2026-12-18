@@ -1,0 +1,70 @@
+/**
+ * Organizações vistas pelo front-end (RF-06, RF-07). Os tipos espelham
+ * OrganizationResponse e MyOrganizationsResponse do backend (identity/interface/http.py).
+ */
+import { ApiError, apiRequest } from '../../shared/api/http';
+
+export type Role = 'owner' | 'coach' | 'athlete';
+
+export interface Organization {
+  id: string;
+  name: string;
+  role: Role;
+}
+
+export interface MyOrganizations {
+  organizations: Organization[];
+  activeOrganizationId: string | null;
+}
+
+const BASE = '/v1/identity';
+const ROLES: readonly string[] = ['owner', 'coach', 'athlete'];
+
+function unexpected(): never {
+  throw new ApiError(500, 'unexpected', 'Resposta inesperada do servidor.', null);
+}
+
+function asOrganization(payload: unknown): Organization {
+  if (typeof payload !== 'object' || payload === null) unexpected();
+  const { id, name, role } = payload as Record<string, unknown>;
+  if (typeof id !== 'string' || typeof name !== 'string' || typeof role !== 'string') {
+    unexpected();
+  }
+  if (!ROLES.includes(role)) unexpected();
+  return { id, name, role: role as Role };
+}
+
+export const organizationsApi = {
+  async listMine(): Promise<MyOrganizations> {
+    const payload = await apiRequest('GET', `${BASE}/organizations`);
+    if (typeof payload !== 'object' || payload === null) unexpected();
+    const { organizations, active_organization_id } = payload as Record<string, unknown>;
+    if (!Array.isArray(organizations)) unexpected();
+    if (active_organization_id !== null && typeof active_organization_id !== 'string') {
+      unexpected();
+    }
+    return {
+      organizations: organizations.map(asOrganization),
+      activeOrganizationId: active_organization_id,
+    };
+  },
+
+  async create(name: string): Promise<Organization> {
+    return asOrganization(await apiRequest('POST', `${BASE}/organizations`, { name }));
+  },
+
+  async switchActive(organizationId: string): Promise<Organization> {
+    return asOrganization(
+      await apiRequest('PUT', `${BASE}/sessions/current/active-organization`, {
+        organization_id: organizationId,
+      }),
+    );
+  },
+};
+
+/** Nome do papel em português, para a tela (a API usa os nomes do modelo). */
+export const ROLE_LABELS: Record<Role, string> = {
+  owner: 'Responsável',
+  coach: 'Treinador(a)',
+  athlete: 'Atleta',
+};

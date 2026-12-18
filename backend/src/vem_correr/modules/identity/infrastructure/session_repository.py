@@ -21,6 +21,7 @@ class SqlAlchemySessionRepository:
                 token_hash=session.token_hash,
                 created_at=session.created_at,
                 last_seen_at=session.last_seen_at,
+                active_organization_id=session.active_organization_id,
             )
         )
 
@@ -36,13 +37,17 @@ class SqlAlchemySessionRepository:
             token_hash=row.token_hash,
             created_at=row.created_at,
             last_seen_at=row.last_seen_at,
+            active_organization_id=row.active_organization_id,
         )
 
     def save(self, session: Session) -> None:
         self._conn.execute(
             update(sessions)
             .where(sessions.c.id == session.id)
-            .values(last_seen_at=session.last_seen_at)
+            .values(
+                last_seen_at=session.last_seen_at,
+                active_organization_id=session.active_organization_id,
+            )
         )
 
     def delete(self, session: Session) -> None:

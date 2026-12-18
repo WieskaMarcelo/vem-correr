@@ -4,7 +4,7 @@
 
 ## Fase atual
 
-Fase 1 (Fundação), etapa 8: auditoria (RF-15) e limite por IP (RNF-03).
+Fase 1 (Fundação), etapa 9: organizações com isolamento no banco (RF-06, RF-07, RLS).
 
 ## Pronto
 
@@ -16,17 +16,19 @@ Fase 1 (Fundação), etapa 8: auditoria (RF-15) e limite por IP (RNF-03).
 - Proteção da `main` por ruleset (PR e CI obrigatórios).
 - Site em React com TypeScript (PR #8, ADR-0005 aceita): início, cadastro, confirmação de e-mail, login e área da conta.
 - RF-03 recuperação de senha com telas (PR #15).
+- Auditoria (RF-15) de login e recuperação de senha, e limite por IP (RNF-03), com os números aceitos (PR #17).
 
 ## Em andamento
 
-- Auditoria (RF-15) dos eventos de login e recuperação de senha, e limite por IP nas rotas públicas (RNF-03), em revisão por PR.
+- RF-06 e RF-07: criar, listar e trocar a organização ativa, com RLS e papel de banco sem privilégios (ADR-0006 aceita), PR #19.
 
 ## Ainda não iniciado
 
 - Incluir o job do front-end no ruleset da `main` (ação do Marcelo).
 - Teste ponta a ponta no navegador dentro do CI (hoje roda localmente).
 - Textos dos Termos de Uso e da Política de Privacidade (hoje só há a versão "rascunho").
-- RF-04 a RF-14 e RF-16 do módulo A (RF-15 parcial: só os eventos que já existem).
+- RF-08 (convites), RF-09 (desligamento e mudança de papel, inclui o CA-08), RF-10 (matriz de permissões).
+- RF-04, RF-05, RF-12 a RF-14 e RF-16 do módulo A (RF-15 parcial: só os eventos que já existem).
 - Auditoria dos eventos de organização, convites, papéis, exportação e exclusão (entram com o RF-06 em diante).
 - ADR de hospedagem e provedor de nuvem (prevista na ADR-0001).
 - Escolha do provedor de envio de e-mail (o e-mail é gravado em arquivo em desenvolvimento).
@@ -37,4 +39,4 @@ Fase 1 (Fundação), etapa 8: auditoria (RF-15) e limite por IP (RNF-03).
 
 ## Último relatório
 
-[`docs/reports/2026-12-18-fase-1-etapa-8.md`](docs/reports/2026-12-18-fase-1-etapa-8.md)
+[`docs/reports/2026-12-18-fase-1-etapa-9.md`](docs/reports/2026-12-18-fase-1-etapa-9.md)

@@ -4,9 +4,10 @@ Executar em desenvolvimento:  uv run uvicorn vem_correr.app:create_app --factory
 """
 
 from fastapi import FastAPI
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine
 
 from vem_correr import __version__
+from vem_correr.db import assert_unprivileged, create_app_engine
 from vem_correr.modules.identity.application.ports import BreachedPasswordChecker
 from vem_correr.modules.identity.domain.value_objects import LegalDocument
 from vem_correr.modules.identity.infrastructure.email import FileOutboxEmailSender
@@ -27,7 +28,8 @@ def create_app(
     breached_passwords: BreachedPasswordChecker | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
-    engine = engine or create_engine(settings.database_url, pool_pre_ping=True)
+    engine = engine or create_app_engine(settings.database_url, pool_pre_ping=True)
+    assert_unprivileged(engine)
 
     app = FastAPI(title="Vem Correr API", version=__version__)
     identity = SqlIdentityUseCases(

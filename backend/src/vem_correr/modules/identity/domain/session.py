@@ -19,6 +19,8 @@ class Session:
     token_hash: str
     created_at: datetime
     last_seen_at: datetime
+    # RF-07: a organização ativa fica no servidor; o navegador não escolhe o tenant.
+    active_organization_id: UUID | None = None
 
     @classmethod
     def open(cls, *, user_id: UUID, token_hash: str, now: datetime) -> "Session":

@@ -6,6 +6,7 @@ Testa só a interface: os casos de uso rodam com os fakes em memória.
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import timedelta
+from uuid import UUID
 
 import pytest
 from fastapi import FastAPI
@@ -16,11 +17,17 @@ from tests.identity.fakes import (
     FixedClock,
     InMemoryAuditLog,
     InMemoryLoginAttempts,
+    InMemoryOrganizationRepository,
     InMemoryRequestLog,
     InMemorySessionRepository,
 )
 from tests.identity.test_register_user import SENHA_BOA, SENHA_VAZADA, Ambiente
 from vem_correr.modules.identity.application.confirm_email import ConfirmEmail
+from vem_correr.modules.identity.application.organizations import (
+    CreateOrganization,
+    ListMyOrganizations,
+    SwitchActiveOrganization,
+)
 from vem_correr.modules.identity.application.password_reset import (
     RequestPasswordReset,
     ResetPassword,
@@ -46,6 +53,8 @@ class FakeUseCases:
         self.attempts = InMemoryLoginAttempts()
         self.audit = InMemoryAuditLog()
         self.requests = InMemoryRequestLog()
+        self.organizations = InMemoryOrganizationRepository()
+        self.tenant_users: list[UUID] = []
 
     @contextmanager
     def register_user(self) -> Iterator[RegisterUser]:
@@ -116,6 +125,26 @@ class FakeUseCases:
             clock=self.clock,
             audit=self.audit,
         )
+
+    @contextmanager
+    def create_organization(self, user_id: UUID) -> Iterator[CreateOrganization]:
+        self.tenant_users.append(user_id)
+        yield CreateOrganization(
+            organizations=self.organizations,
+            sessions=self.sessions,
+            clock=self.clock,
+            audit=self.audit,
+        )
+
+    @contextmanager
+    def list_my_organizations(self, user_id: UUID) -> Iterator[ListMyOrganizations]:
+        self.tenant_users.append(user_id)
+        yield ListMyOrganizations(organizations=self.organizations)
+
+    @contextmanager
+    def switch_active_organization(self, user_id: UUID) -> Iterator[SwitchActiveOrganization]:
+        self.tenant_users.append(user_id)
+        yield SwitchActiveOrganization(organizations=self.organizations, sessions=self.sessions)
 
 
 @pytest.fixture
