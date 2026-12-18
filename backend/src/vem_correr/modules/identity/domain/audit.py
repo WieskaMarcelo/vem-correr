@@ -18,6 +18,9 @@ class AuditAction(StrEnum):
     RECOVERY_REQUESTED = "password_reset_requested"
     RECOVERY_COMPLETED = "password_reset_completed"
     ORGANIZATION_CREATED = "organization_created"
+    INVITATION_CREATED = "invitation_created"
+    INVITATION_ACCEPTED = "invitation_accepted"
+    INVITATION_CANCELLED = "invitation_cancelled"
 
 
 @dataclass(frozen=True, slots=True)

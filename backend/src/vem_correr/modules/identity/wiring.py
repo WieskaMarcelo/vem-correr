@@ -13,6 +13,12 @@ from uuid import UUID
 from sqlalchemy import Connection, Engine
 
 from vem_correr.modules.identity.application.confirm_email import ConfirmEmail
+from vem_correr.modules.identity.application.invitations import (
+    AcceptInvitation,
+    CancelInvitation,
+    InviteMember,
+    ListInvitations,
+)
 from vem_correr.modules.identity.application.organizations import (
     CreateOrganization,
     ListMyOrganizations,
@@ -33,7 +39,11 @@ from vem_correr.modules.identity.application.register_user import RegisterUser
 from vem_correr.modules.identity.application.resend_verification import ResendVerification
 from vem_correr.modules.identity.application.sessions import Authenticate, Login, Logout
 from vem_correr.modules.identity.domain.audit import AuditEvent
+from vem_correr.modules.identity.domain.user import User
 from vem_correr.modules.identity.infrastructure.audit_log import SqlAlchemyAuditLog
+from vem_correr.modules.identity.infrastructure.invitation_repository import (
+    SqlAlchemyInvitationRepository,
+)
 from vem_correr.modules.identity.infrastructure.organization_repository import (
     SqlAlchemyOrganizationRepository,
 )
@@ -46,7 +56,11 @@ from vem_correr.modules.identity.infrastructure.session_repository import (
     SqlAlchemyLoginAttempts,
     SqlAlchemySessionRepository,
 )
-from vem_correr.modules.identity.infrastructure.tenant_context import set_tenant_user
+from vem_correr.modules.identity.infrastructure.tenant_context import (
+    SqlTenantScope,
+    set_tenant_user,
+    set_tenant_user_email,
+)
 from vem_correr.modules.identity.infrastructure.user_repository import (
     SqlAlchemyUserRepository,
 )
@@ -238,4 +252,59 @@ class SqlIdentityUseCases:
             yield SwitchActiveOrganization(
                 organizations=SqlAlchemyOrganizationRepository(conn),
                 sessions=SqlAlchemySessionRepository(conn),
+            )
+
+    @contextmanager
+    def _as_person(self, user: User) -> Iterator[Connection]:
+        """Como _as_user, e também com o e-mail, para o convidado achar o convite (RF-08)."""
+        with self._as_user(user.id) as conn:
+            set_tenant_user_email(conn, user.email.value)
+            yield conn
+
+    @contextmanager
+    def invite_member(self, user: User) -> Iterator[InviteMember]:
+        with self._as_user(user.id) as conn:
+            yield InviteMember(
+                organizations=SqlAlchemyOrganizationRepository(conn),
+                invitations=SqlAlchemyInvitationRepository(conn),
+                users=SqlAlchemyUserRepository(conn),
+                tenant=SqlTenantScope(conn),
+                tokens=self._tokens,
+                email_sender=self._email,
+                clock=self._clock,
+                audit=SqlAlchemyAuditLog(conn),
+            )
+
+    @contextmanager
+    def list_invitations(self, user: User) -> Iterator[ListInvitations]:
+        with self._as_user(user.id) as conn:
+            yield ListInvitations(
+                organizations=SqlAlchemyOrganizationRepository(conn),
+                invitations=SqlAlchemyInvitationRepository(conn),
+                tenant=SqlTenantScope(conn),
+                clock=self._clock,
+            )
+
+    @contextmanager
+    def cancel_invitation(self, user: User) -> Iterator[CancelInvitation]:
+        with self._as_user(user.id) as conn:
+            yield CancelInvitation(
+                organizations=SqlAlchemyOrganizationRepository(conn),
+                invitations=SqlAlchemyInvitationRepository(conn),
+                tenant=SqlTenantScope(conn),
+                clock=self._clock,
+                audit=SqlAlchemyAuditLog(conn),
+            )
+
+    @contextmanager
+    def accept_invitation(self, user: User) -> Iterator[AcceptInvitation]:
+        with self._as_person(user) as conn:
+            yield AcceptInvitation(
+                organizations=SqlAlchemyOrganizationRepository(conn),
+                invitations=SqlAlchemyInvitationRepository(conn),
+                sessions=SqlAlchemySessionRepository(conn),
+                tenant=SqlTenantScope(conn),
+                tokens=self._tokens,
+                clock=self._clock,
+                audit=SqlAlchemyAuditLog(conn),
             )

@@ -47,6 +47,22 @@ class FileOutboxEmailSender:
             event="password_reset_email_written",
         )
 
+    def send_invitation(
+        self, to: EmailAddress, *, organization_name: str, inviter_name: str, raw_token: str
+    ) -> None:
+        self._write(
+            to,
+            subject=f"Convite para {organization_name} no Vem Correr",
+            body=(
+                f"{inviter_name} convidou você para fazer parte de {organization_name} no "
+                f"Vem Correr. Para aceitar, acesse: {self._base_url}/convite?token={raw_token} "
+                "Entre com a conta deste e-mail; se ainda não tiver conta, crie uma e depois "
+                "volte a este link. O convite vale por 7 dias e só pode ser usado uma vez."
+            ),
+            raw_token=raw_token,
+            event="invitation_email_written",
+        )
+
     def _write(
         self, to: EmailAddress, *, subject: str, body: str, raw_token: str, event: str
     ) -> None:

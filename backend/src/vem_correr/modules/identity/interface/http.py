@@ -14,6 +14,12 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from vem_correr.modules.identity.application.confirm_email import ConfirmEmail
+from vem_correr.modules.identity.application.invitations import (
+    AcceptInvitation,
+    CancelInvitation,
+    InviteMember,
+    ListInvitations,
+)
 from vem_correr.modules.identity.application.organizations import (
     CreateOrganization,
     ListMyOrganizations,
@@ -40,25 +46,32 @@ from vem_correr.modules.identity.application.sessions import (
     Logout,
 )
 from vem_correr.modules.identity.domain.errors import (
+    ActionNotAllowedError,
+    AlreadyMemberError,
     BreachedPasswordError,
     ConsentRequiredError,
     EmailNotVerifiedError,
+    ExpiredInvitationError,
     ExpiredPasswordResetTokenError,
     ExpiredVerificationTokenError,
     IdentityError,
     InvalidCredentialsError,
     InvalidEmailError,
+    InvalidInvitationTokenError,
     InvalidNameError,
     InvalidOrganizationNameError,
     InvalidPasswordResetTokenError,
     InvalidVerificationTokenError,
+    InvitationNotFoundError,
+    NoActiveOrganizationError,
     NotAuthenticatedError,
     OrganizationNotFoundError,
     TooManyLoginAttemptsError,
     TooManyRequestsError,
     WeakPasswordError,
 )
-from vem_correr.modules.identity.domain.organization import MyOrganization
+from vem_correr.modules.identity.domain.invitation import Invitation
+from vem_correr.modules.identity.domain.organization import MyOrganization, Role
 from vem_correr.modules.identity.domain.session import SESSION_IDLE_TIMEOUT
 from vem_correr.modules.identity.domain.user import User
 from vem_correr.modules.identity.domain.value_objects import LegalDocument
@@ -91,6 +104,12 @@ _ERROR_CODES: dict[type[IdentityError], tuple[int, str]] = {
     NotAuthenticatedError: (401, "not_authenticated"),
     EmailNotVerifiedError: (403, "email_not_verified"),
     OrganizationNotFoundError: (404, "organization_not_found"),
+    InvitationNotFoundError: (404, "invitation_not_found"),
+    ActionNotAllowedError: (403, "forbidden"),
+    NoActiveOrganizationError: (409, "no_active_organization"),
+    AlreadyMemberError: (409, "already_member"),
+    InvalidInvitationTokenError: (400, "invalid_invitation"),
+    ExpiredInvitationError: (400, "expired_invitation"),
     TooManyLoginAttemptsError: (429, "too_many_login_attempts"),
     TooManyRequestsError: (429, "too_many_requests"),
 }
@@ -116,6 +135,10 @@ class IdentityUseCases(Protocol):
     def switch_active_organization(
         self, user_id: UUID
     ) -> AbstractContextManager[SwitchActiveOrganization]: ...
+    def invite_member(self, user: User) -> AbstractContextManager[InviteMember]: ...
+    def list_invitations(self, user: User) -> AbstractContextManager[ListInvitations]: ...
+    def cancel_invitation(self, user: User) -> AbstractContextManager[CancelInvitation]: ...
+    def accept_invitation(self, user: User) -> AbstractContextManager[AcceptInvitation]: ...
 
 
 # Limites de tamanho no corpo protegem o servidor de payloads gigantes;
@@ -193,6 +216,35 @@ class OrganizationResponse(BaseModel):
 class MyOrganizationsResponse(BaseModel):
     organizations: list[OrganizationResponse]
     active_organization_id: str | None
+
+
+class InvitationRequest(BaseModel):
+    email: str = Field(max_length=1000)
+    role: Role
+
+
+class InvitationAcceptance(BaseModel):
+    token: str = Field(max_length=512)
+
+
+class InvitationResponse(BaseModel):
+    id: str
+    email: str
+    role: str
+    expires_at: str
+
+    @classmethod
+    def from_invitation(cls, invitation: Invitation) -> "InvitationResponse":
+        return cls(
+            id=str(invitation.id),
+            email=invitation.email.value,
+            role=invitation.role.value,
+            expires_at=invitation.expires_at.isoformat(),
+        )
+
+
+class InvitationsResponse(BaseModel):
+    invitations: list[InvitationResponse]
 
 
 class LegalDocumentsResponse(BaseModel):
@@ -408,5 +460,79 @@ def build_identity_router(use_cases: IdentityUseCases) -> APIRouter:
         except IdentityError as error:
             return _error_response(error)
         return OrganizationResponse.from_mine(active)
+
+    @router.get("/invitations", response_model=InvitationsResponse)
+    def list_invitations(
+        vc_session: str | None = Cookie(default=None, max_length=512),
+    ) -> InvitationsResponse | JSONResponse:
+        try:
+            current = authenticated(vc_session)
+            with use_cases.list_invitations(current.user) as list_pending:
+                pending = list_pending.execute(user_id=current.user.id, session=current.session)
+        except IdentityError as error:
+            return _error_response(error)
+        return InvitationsResponse(
+            invitations=[InvitationResponse.from_invitation(i) for i in pending]
+        )
+
+    @router.post(
+        "/invitations", status_code=status.HTTP_201_CREATED, response_model=InvitationResponse
+    )
+    def invite(
+        body: InvitationRequest,
+        request: Request,
+        vc_session: str | None = Cookie(default=None, max_length=512),
+    ) -> InvitationResponse | JSONResponse:
+        try:
+            current = authenticated(vc_session)
+            with use_cases.invite_member(current.user) as invite_member:
+                invitation = invite_member.execute(
+                    actor=current.user,
+                    session=current.session,
+                    email=body.email,
+                    role=body.role,
+                    ip=_client_ip(request),
+                )
+        except IdentityError as error:
+            return _error_response(error)
+        return InvitationResponse.from_invitation(invitation)
+
+    @router.delete("/invitations/{invitation_id}", status_code=status.HTTP_204_NO_CONTENT)
+    def cancel_invitation(
+        invitation_id: UUID,
+        request: Request,
+        vc_session: str | None = Cookie(default=None, max_length=512),
+    ) -> Response:
+        try:
+            current = authenticated(vc_session)
+            with use_cases.cancel_invitation(current.user) as cancel:
+                cancel.execute(
+                    user_id=current.user.id,
+                    session=current.session,
+                    invitation_id=invitation_id,
+                    ip=_client_ip(request),
+                )
+        except IdentityError as error:
+            return _error_response(error)
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    @router.post("/invitation-acceptances", response_model=OrganizationResponse)
+    def accept_invitation(
+        body: InvitationAcceptance,
+        request: Request,
+        vc_session: str | None = Cookie(default=None, max_length=512),
+    ) -> OrganizationResponse | JSONResponse:
+        try:
+            current = authenticated(vc_session)
+            with use_cases.accept_invitation(current.user) as accept:
+                joined = accept.execute(
+                    user=current.user,
+                    session=current.session,
+                    raw_token=body.token,
+                    ip=_client_ip(request),
+                )
+        except IdentityError as error:
+            return _error_response(error)
+        return OrganizationResponse.from_mine(joined)
 
     return router

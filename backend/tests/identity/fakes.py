@@ -10,7 +10,13 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from vem_correr.modules.identity.domain.audit import AuditAction, AuditEvent
-from vem_correr.modules.identity.domain.organization import Membership, MyOrganization, Organization
+from vem_correr.modules.identity.domain.invitation import Invitation
+from vem_correr.modules.identity.domain.organization import (
+    Membership,
+    MyOrganization,
+    Organization,
+    Role,
+)
 from vem_correr.modules.identity.domain.session import Session
 from vem_correr.modules.identity.domain.user import User
 from vem_correr.modules.identity.domain.value_objects import EmailAddress, LegalDocument
@@ -90,15 +96,29 @@ class SentVerificationEmail:
 
 
 @dataclass
+class SentInvitationEmail:
+    to: EmailAddress
+    organization_name: str
+    inviter_name: str
+    raw_token: str
+
+
+@dataclass
 class FakeEmailSender:
     sent: list[SentVerificationEmail] = field(default_factory=list)
     password_resets: list[SentVerificationEmail] = field(default_factory=list)
+    invitations: list[SentInvitationEmail] = field(default_factory=list)
 
     def send_verification(self, to: EmailAddress, name: str, raw_token: str) -> None:
         self.sent.append(SentVerificationEmail(to=to, name=name, raw_token=raw_token))
 
     def send_password_reset(self, to: EmailAddress, name: str, raw_token: str) -> None:
         self.password_resets.append(SentVerificationEmail(to=to, name=name, raw_token=raw_token))
+
+    def send_invitation(
+        self, to: EmailAddress, *, organization_name: str, inviter_name: str, raw_token: str
+    ) -> None:
+        self.invitations.append(SentInvitationEmail(to, organization_name, inviter_name, raw_token))
 
 
 class FixedClock:
@@ -189,7 +209,6 @@ class InMemoryOrganizationRepository:
         self.memberships.append(owner)
 
     def add_member(self, membership: Membership) -> None:
-        """Atalho de teste: convites só chegam com o RF-08."""
         self.memberships.append(membership)
 
     def list_for_user(self, user_id: UUID) -> list[MyOrganization]:
@@ -203,4 +222,57 @@ class InMemoryOrganizationRepository:
         return next(
             (o for o in self.list_for_user(user_id) if o.organization.id == organization_id),
             None,
+        )
+
+
+class RecordingTenantScope:
+    """Registra em quais organizações o caso de uso entrou (ADR-0006)."""
+
+    def __init__(self) -> None:
+        self.entered: list[UUID] = []
+
+    def enter(self, organization_id: UUID) -> None:
+        self.entered.append(organization_id)
+
+
+class InMemoryInvitationRepository:
+    def __init__(self) -> None:
+        self.invitations: dict[UUID, Invitation] = {}
+
+    def add(self, invitation: Invitation) -> None:
+        self.invitations[invitation.id] = invitation
+
+    def save(self, invitation: Invitation) -> None:
+        self.invitations[invitation.id] = invitation
+
+    def get(self, organization_id: UUID, invitation_id: UUID) -> Invitation | None:
+        found = self.invitations.get(invitation_id)
+        return found if found and found.organization_id == organization_id else None
+
+    def get_by_token_hash(self, token_hash: str) -> Invitation | None:
+        return next((i for i in self.invitations.values() if i.token_hash == token_hash), None)
+
+    def pending_for_email(self, organization_id: UUID, email: EmailAddress) -> Invitation | None:
+        return next(
+            (
+                i
+                for i in self.invitations.values()
+                if i.organization_id == organization_id and i.email == email and i.is_pending
+            ),
+            None,
+        )
+
+    def list_pending(
+        self, organization_id: UUID, roles: frozenset[Role], now: datetime
+    ) -> list[Invitation]:
+        return sorted(
+            (
+                i
+                for i in self.invitations.values()
+                if i.organization_id == organization_id
+                and i.is_pending
+                and i.role in roles
+                and not i.is_expired(now)
+            ),
+            key=lambda i: i.created_at,
         )

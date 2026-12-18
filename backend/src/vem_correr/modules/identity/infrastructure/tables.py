@@ -18,6 +18,7 @@ from sqlalchemy import (
     Table,
     UniqueConstraint,
     Uuid,
+    text,
 )
 
 SCHEMA = "identity"
@@ -120,6 +121,39 @@ memberships = Table(
     CheckConstraint("role IN ('owner', 'coach', 'athlete')", name="ck_memberships_role"),
     UniqueConstraint("organization_id", "user_id", name="uq_memberships_organization_id"),
     Index("ix_memberships_user_id", "user_id"),
+)
+
+# RF-08: convites. Com RLS (ADR-0006); o convidado lê o convite do próprio e-mail.
+# Só o hash do token é guardado (RNF-02). Um convite pendente por e-mail e organização.
+invitations = Table(
+    "invitations",
+    metadata,
+    Column("id", Uuid, primary_key=True),
+    Column(
+        "organization_id",
+        Uuid,
+        ForeignKey(f"{SCHEMA}.organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("email", String(254), nullable=False),
+    Column("role", String(16), nullable=False),
+    Column("token_hash", String(128), nullable=False, unique=True),
+    Column("invited_by", Uuid, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("expires_at", DateTime(timezone=True), nullable=False),
+    Column("status", String(16), nullable=False),
+    Column("accepted_by", Uuid, nullable=True),
+    Column("finished_at", DateTime(timezone=True), nullable=True),
+    CheckConstraint("role IN ('owner', 'coach', 'athlete')", name="ck_invitations_role"),
+    CheckConstraint("status IN ('pending', 'accepted', 'cancelled')", name="ck_invitations_status"),
+    Index("ix_invitations_organization_id_status", "organization_id", "status"),
+    Index(
+        "uq_invitations_pending_email",
+        "organization_id",
+        "email",
+        unique=True,
+        postgresql_where=text("status = 'pending'"),
+    ),
 )
 
 # Falhas de login por conta (e-mail normalizado), existindo a conta ou não (RNF-03).

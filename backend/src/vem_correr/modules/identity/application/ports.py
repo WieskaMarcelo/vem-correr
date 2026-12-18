@@ -9,10 +9,12 @@ from typing import Protocol
 from uuid import UUID
 
 from vem_correr.modules.identity.domain.audit import AuditEvent
+from vem_correr.modules.identity.domain.invitation import Invitation
 from vem_correr.modules.identity.domain.organization import (
     Membership,
     MyOrganization,
     Organization,
+    Role,
 )
 from vem_correr.modules.identity.domain.session import Session
 from vem_correr.modules.identity.domain.user import User
@@ -48,6 +50,9 @@ class TokenService(Protocol):
 class EmailSender(Protocol):
     def send_verification(self, to: EmailAddress, name: str, raw_token: str) -> None: ...
     def send_password_reset(self, to: EmailAddress, name: str, raw_token: str) -> None: ...
+    def send_invitation(
+        self, to: EmailAddress, *, organization_name: str, inviter_name: str, raw_token: str
+    ) -> None: ...
 
 
 class Clock(Protocol):
@@ -95,5 +100,31 @@ class OrganizationRepository(Protocol):
     para que ninguém enxergue organizações em que não tem vínculo (RF-11)."""
 
     def add(self, organization: Organization, owner: Membership) -> None: ...
+    def add_member(self, membership: Membership) -> None: ...
     def list_for_user(self, user_id: UUID) -> list[MyOrganization]: ...
     def get_for_member(self, organization_id: UUID, user_id: UUID) -> MyOrganization | None: ...
+
+
+class TenantScope(Protocol):
+    """Entra no contexto de uma organização na transação atual (ADR-0006).
+
+    O caso de uso só chama depois de conferir o vínculo ou o convite: é a aplicação
+    que decide, e o banco passa a filtrar por essa organização dali em diante.
+    """
+
+    def enter(self, organization_id: UUID) -> None: ...
+
+
+class InvitationRepository(Protocol):
+    """Convites (RF-08). Fora de `get_by_token_hash`, tudo dentro da organização ativa."""
+
+    def add(self, invitation: Invitation) -> None: ...
+    def save(self, invitation: Invitation) -> None: ...
+    def get(self, organization_id: UUID, invitation_id: UUID) -> Invitation | None: ...
+    def get_by_token_hash(self, token_hash: str) -> Invitation | None: ...
+    def pending_for_email(
+        self, organization_id: UUID, email: EmailAddress
+    ) -> Invitation | None: ...
+    def list_pending(
+        self, organization_id: UUID, roles: frozenset[Role], now: datetime
+    ) -> list[Invitation]: ...
