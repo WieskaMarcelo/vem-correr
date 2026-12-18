@@ -1,6 +1,6 @@
 # ADR-0007: Entrar com Google (RF-17)
 
-**Status:** Proposta (18/12/2026), aguardando aceite do Marcelo. Implementação só depois do envio real de e-mail.
+**Status:** Aceita (18/12/2026). Implementação só depois do envio real de e-mail.
 
 **Contexto:** a especificação da Fase 0 deixou o login social fora do MVP e apontou o Google como candidato forte para depois. Em 2026-12-18 o Marcelo pediu para trazer o "Entrar com Google" para a Fase 1. A ADR-0003 manda a autenticação ficar atrás de uma porta e a sessão no servidor; o login com Google precisa encaixar nisso sem abrir brecha de tomada de conta.
 
