@@ -7,6 +7,7 @@ import { RegisterPage } from '../features/identity/pages/RegisterPage';
 import { ResetPasswordPage } from '../features/identity/pages/ResetPasswordPage';
 import { AcceptInvitationPage } from '../features/organizations/AcceptInvitationPage';
 import { InvitationsPage } from '../features/organizations/InvitationsPage';
+import { MembersPage } from '../features/organizations/MembersPage';
 import { OrganizationsPage } from '../features/organizations/OrganizationsPage';
 import { HomePage } from '../pages/HomePage';
 import { NotFoundPage } from '../pages/NotFoundPage';
@@ -47,6 +48,14 @@ export const routes: RouteObject[] = [
         element: (
           <RequireSession>
             <InvitationsPage />
+          </RequireSession>
+        ),
+      },
+      {
+        path: 'membros',
+        element: (
+          <RequireSession>
+            <MembersPage />
           </RequireSession>
         ),
       },

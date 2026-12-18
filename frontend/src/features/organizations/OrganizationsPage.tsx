@@ -26,6 +26,8 @@ export function OrganizationsPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Sair pede um segundo clique: o vínculo some e só volta com novo convite.
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const errorRef = useFocusOnChange<HTMLDivElement>(error);
   const noticeRef = useFocusOnChange<HTMLDivElement>(notice);
 
@@ -96,6 +98,23 @@ export function OrganizationsPage() {
     }
   }
 
+  async function handleLeave(name: string) {
+    if (busy) return;
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    setConfirmLeave(false);
+    try {
+      await organizationsApi.leaveActive();
+      await refresh();
+      setNotice(`Você saiu de ${name}.`);
+    } catch (caught) {
+      setError(messageOf(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="container page narrow">
       <h1>Minhas organizações</h1>
@@ -134,8 +153,23 @@ export function OrganizationsPage() {
                   <div className="org-actions">
                     <span className="org-badge">Em uso</span>
                     {invitableRoles(org.role).length > 0 ? (
-                      <Link to="/convites">Convidar pessoas</Link>
+                      <>
+                        <Link to="/convites">Convidar pessoas</Link>
+                        <Link to="/membros">Ver membros</Link>
+                      </>
                     ) : null}
+                    <button
+                      type="button"
+                      className="link-button"
+                      disabled={busy}
+                      onClick={() => {
+                        if (confirmLeave) void handleLeave(org.name);
+                        else setConfirmLeave(true);
+                      }}
+                    >
+                      {confirmLeave ? 'Confirmar saída' : 'Sair'}{' '}
+                      <span className="visually-hidden">de {org.name}</span>
+                    </button>
                   </div>
                 ) : (
                   <button
