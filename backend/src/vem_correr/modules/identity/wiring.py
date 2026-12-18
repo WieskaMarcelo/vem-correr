@@ -19,6 +19,12 @@ from vem_correr.modules.identity.application.invitations import (
     InviteMember,
     ListInvitations,
 )
+from vem_correr.modules.identity.application.members import (
+    ChangeMemberRole,
+    LeaveOrganization,
+    ListMembers,
+    RemoveMember,
+)
 from vem_correr.modules.identity.application.organizations import (
     CreateOrganization,
     ListMyOrganizations,
@@ -305,6 +311,44 @@ class SqlIdentityUseCases:
                 sessions=SqlAlchemySessionRepository(conn),
                 tenant=SqlTenantScope(conn),
                 tokens=self._tokens,
+                clock=self._clock,
+                audit=SqlAlchemyAuditLog(conn),
+            )
+
+    @contextmanager
+    def list_members(self, user_id: UUID) -> Iterator[ListMembers]:
+        with self._as_user(user_id) as conn:
+            yield ListMembers(
+                organizations=SqlAlchemyOrganizationRepository(conn), tenant=SqlTenantScope(conn)
+            )
+
+    @contextmanager
+    def change_member_role(self, user_id: UUID) -> Iterator[ChangeMemberRole]:
+        with self._as_user(user_id) as conn:
+            yield ChangeMemberRole(
+                organizations=SqlAlchemyOrganizationRepository(conn),
+                tenant=SqlTenantScope(conn),
+                clock=self._clock,
+                audit=SqlAlchemyAuditLog(conn),
+            )
+
+    @contextmanager
+    def remove_member(self, user_id: UUID) -> Iterator[RemoveMember]:
+        with self._as_user(user_id) as conn:
+            yield RemoveMember(
+                organizations=SqlAlchemyOrganizationRepository(conn),
+                tenant=SqlTenantScope(conn),
+                clock=self._clock,
+                audit=SqlAlchemyAuditLog(conn),
+            )
+
+    @contextmanager
+    def leave_organization(self, user_id: UUID) -> Iterator[LeaveOrganization]:
+        with self._as_user(user_id) as conn:
+            yield LeaveOrganization(
+                organizations=SqlAlchemyOrganizationRepository(conn),
+                sessions=SqlAlchemySessionRepository(conn),
+                tenant=SqlTenantScope(conn),
                 clock=self._clock,
                 audit=SqlAlchemyAuditLog(conn),
             )

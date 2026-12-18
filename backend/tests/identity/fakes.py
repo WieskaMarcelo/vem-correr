@@ -12,6 +12,7 @@ from uuid import UUID
 from vem_correr.modules.identity.domain.audit import AuditAction, AuditEvent
 from vem_correr.modules.identity.domain.invitation import Invitation
 from vem_correr.modules.identity.domain.organization import (
+    Member,
     Membership,
     MyOrganization,
     Organization,
@@ -19,7 +20,11 @@ from vem_correr.modules.identity.domain.organization import (
 )
 from vem_correr.modules.identity.domain.session import Session
 from vem_correr.modules.identity.domain.user import User
-from vem_correr.modules.identity.domain.value_objects import EmailAddress, LegalDocument
+from vem_correr.modules.identity.domain.value_objects import (
+    EmailAddress,
+    LegalDocument,
+    PersonName,
+)
 
 
 class InMemoryUserRepository:
@@ -203,6 +208,8 @@ class InMemoryOrganizationRepository:
     def __init__(self) -> None:
         self.organizations: dict[UUID, Organization] = {}
         self.memberships: list[Membership] = []
+        # Nome e e-mail por pessoa, para a lista de membros.
+        self.people: dict[UUID, tuple[str, str]] = {}
 
     def add(self, organization: Organization, owner: Membership) -> None:
         self.organizations[organization.id] = organization
@@ -223,6 +230,48 @@ class InMemoryOrganizationRepository:
             (o for o in self.list_for_user(user_id) if o.organization.id == organization_id),
             None,
         )
+
+    def list_members(self, organization_id: UUID, roles: frozenset[Role]) -> list[Member]:
+        found = []
+        for m in self.memberships:
+            if m.organization_id == organization_id and m.role in roles:
+                name, email = self.people.get(
+                    m.user_id, ("Pessoa Teste", f"{m.user_id.hex[:8]}@exemplo.com")
+                )
+                found.append(
+                    Member(
+                        m.id, m.user_id, PersonName(name), EmailAddress(email), m.role, m.created_at
+                    )
+                )
+        return sorted(found, key=lambda x: x.name.value)
+
+    def get_member(self, organization_id: UUID, membership_id: UUID) -> Member | None:
+        return next(
+            (
+                m
+                for m in self.list_members(organization_id, frozenset(Role))
+                if m.membership_id == membership_id
+            ),
+            None,
+        )
+
+    def count_owners(self, organization_id: UUID) -> int:
+        return sum(
+            1
+            for m in self.memberships
+            if m.organization_id == organization_id and m.role is Role.OWNER
+        )
+
+    def change_role(self, membership_id: UUID, role: Role) -> None:
+        self.memberships = [
+            Membership(m.id, m.organization_id, m.user_id, role, m.created_at)
+            if m.id == membership_id
+            else m
+            for m in self.memberships
+        ]
+
+    def remove_member(self, membership_id: UUID) -> None:
+        self.memberships = [m for m in self.memberships if m.id != membership_id]
 
 
 class RecordingTenantScope:

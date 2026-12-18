@@ -362,3 +362,41 @@ def test_rf08_convite_ponta_a_ponta_com_rls(
             .all()
         )
     assert sorted(acoes) == ["invitation_accepted", "invitation_created", "organization_created"]
+
+
+def test_rf09_membros_ponta_a_ponta_com_rls(client: TestClient, outbox: Path) -> None:
+    ana = TestClient(client.app, base_url="https://testserver")
+    bia = TestClient(client.app, base_url="https://testserver")
+    for pessoa, email in ((ana, "ana@exemplo.com"), (bia, "bia@exemplo.com")):
+        _cadastrar(pessoa, email)
+        _confirmar(pessoa, outbox, email)
+        assert _login(pessoa, email=email) == 200
+    ana.post("/v1/identity/organizations", json={"name": "Pace Certo"})
+    ana.post("/v1/identity/invitations", json={"email": "bia@exemplo.com", "role": "coach"})
+    token = _ultimo_token(outbox, "bia@exemplo.com", assunto="Convite para")
+    assert bia.post("/v1/identity/invitation-acceptances", json={"token": token}).is_success
+
+    membros = ana.get("/v1/identity/members").json()["members"]
+    assert sorted((m["email"], m["role"]) for m in membros) == [
+        ("ana@exemplo.com", "owner"),
+        ("bia@exemplo.com", "coach"),
+    ]
+    vinculo_bia = next(m["id"] for m in membros if m["email"] == "bia@exemplo.com")
+    # Bia, como Coach, só vê atletas (nenhum ainda) e não gerencia ninguém (RF-10).
+    assert bia.get("/v1/identity/members").json() == {"members": []}
+    assert bia.delete(f"/v1/identity/members/{vinculo_bia}").status_code == 403
+
+    # CA-08: Ana é a única Owner e não pode sair.
+    assert ana.delete("/v1/identity/members/me").json()["code"] == "last_owner"
+
+    mudou = ana.patch(f"/v1/identity/members/{vinculo_bia}", json={"role": "athlete"})
+    assert mudou.json()["role"] == "athlete"
+    assert ana.delete(f"/v1/identity/members/{vinculo_bia}").status_code == 204
+
+    # CA-11: na próxima requisição, Bia já não age na organização.
+    negado = bia.get("/v1/identity/members")
+    assert (negado.status_code, negado.json()["code"]) == (409, "no_active_organization")
+    assert bia.get("/v1/identity/organizations").json() == {
+        "organizations": [],
+        "active_organization_id": None,
+    }

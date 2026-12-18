@@ -21,6 +21,9 @@ class AuditAction(StrEnum):
     INVITATION_CREATED = "invitation_created"
     INVITATION_ACCEPTED = "invitation_accepted"
     INVITATION_CANCELLED = "invitation_cancelled"
+    MEMBER_ROLE_CHANGED = "member_role_changed"
+    MEMBER_REMOVED = "member_removed"
+    MEMBER_LEFT = "member_left"
 
 
 @dataclass(frozen=True, slots=True)
