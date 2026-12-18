@@ -16,12 +16,17 @@ from sqlalchemy.exc import DBAPIError, ProgrammingError
 
 from tests.integration.test_user_repository import _usuario
 from vem_correr.db import assert_unprivileged
+from vem_correr.modules.identity.domain.invitation import Invitation
 from vem_correr.modules.identity.domain.organization import (
     Organization,
     OrganizationName,
     Role,
 )
 from vem_correr.modules.identity.domain.session import Session
+from vem_correr.modules.identity.domain.value_objects import EmailAddress
+from vem_correr.modules.identity.infrastructure.invitation_repository import (
+    SqlAlchemyInvitationRepository,
+)
 from vem_correr.modules.identity.infrastructure.organization_repository import (
     SqlAlchemyOrganizationRepository,
 )
@@ -36,6 +41,7 @@ from vem_correr.modules.identity.infrastructure.tables import (
 from vem_correr.modules.identity.infrastructure.tenant_context import (
     set_tenant_organization,
     set_tenant_user,
+    set_tenant_user_email,
 )
 from vem_correr.modules.identity.infrastructure.user_repository import (
     SqlAlchemyUserRepository,
@@ -63,7 +69,8 @@ def _limpar(engine: Engine) -> None:
     with engine.begin() as conn:
         conn.execute(
             text(
-                "TRUNCATE identity.memberships, identity.organizations, identity.audit_events,"
+                "TRUNCATE identity.invitations, identity.memberships, identity.organizations,"
+                " identity.audit_events,"
                 " identity.sessions, identity.consents, identity.users"
             )
         )
@@ -127,7 +134,7 @@ def test_toda_tabela_com_organization_id_tem_rls(engine: Engine) -> None:
             )
         ).all()
     sem_rls = {nome for nome, rls in linhas if not rls}
-    assert {nome for nome, _ in linhas} >= {"organizations", "memberships"}
+    assert {nome for nome, _ in linhas} >= {"organizations", "memberships", "invitations"}
     assert sem_rls == SEM_RLS_DE_PROPOSITO
 
 
@@ -233,3 +240,33 @@ def test_criar_organizacao_pelo_repositorio_e_ativar_na_sessao(
     assert lida.active_organization_id == org.id
     total = connection.execute(select(func.count()).select_from(memberships)).scalar_one()
     assert total == 1
+
+
+def test_convite_so_aparece_para_a_organizacao_ou_para_o_email_convidado(
+    cenario: Cenario, engine: Engine, app_engine: Engine
+) -> None:
+    convite = Invitation.issue(
+        organization_id=cenario.org_ana,
+        email=EmailAddress.parse("caio@exemplo.com"),
+        role=Role.ATHLETE,
+        token_hash="hash-convite",
+        invited_by=cenario.ana,
+        now=AGORA,
+    )
+    with engine.begin() as conn:
+        SqlAlchemyInvitationRepository(conn).add(convite)
+
+    def enxerga(*, org: UUID | None = None, email: str | None = None) -> bool:
+        with app_engine.begin() as conn:
+            if org:
+                set_tenant_organization(conn, org)
+            if email:
+                set_tenant_user_email(conn, email)
+            achado = SqlAlchemyInvitationRepository(conn).get_by_token_hash("hash-convite")
+        return achado is not None
+
+    assert enxerga() is False  # CA-14
+    assert enxerga(org=cenario.org_bia) is False
+    assert enxerga(email="eva@exemplo.com") is False
+    assert enxerga(org=cenario.org_ana) is True
+    assert enxerga(email="caio@exemplo.com") is True

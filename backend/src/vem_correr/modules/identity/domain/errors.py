@@ -115,6 +115,43 @@ class OrganizationNotFoundError(IdentityError):
         super().__init__("Organização não encontrada.")
 
 
+class NoActiveOrganizationError(IdentityError):
+    def __init__(self) -> None:
+        super().__init__("Escolha uma organização em Minhas organizações antes de continuar.")
+
+
+class ActionNotAllowedError(IdentityError):
+    """RF-10: negação por padrão. Dentro da própria organização, o papel não permite."""
+
+    def __init__(self) -> None:
+        super().__init__("Seu papel nesta organização não permite esta ação.")
+
+
+class AlreadyMemberError(IdentityError):
+    def __init__(self) -> None:
+        super().__init__("Esta pessoa já faz parte da organização.")
+
+
+class InvitationNotFoundError(IdentityError):
+    def __init__(self) -> None:
+        super().__init__("Convite não encontrado.")
+
+
+class InvalidInvitationTokenError(IdentityError):
+    """Mesmo texto para link inexistente, usado, cancelado ou de outro e-mail (RF-08)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Convite inválido, já usado ou cancelado. Confira se você entrou com a conta "
+            "do e-mail que recebeu o convite."
+        )
+
+
+class ExpiredInvitationError(IdentityError):
+    def __init__(self) -> None:
+        super().__init__("Este convite venceu. Peça um novo convite a quem convidou você.")
+
+
 def _describe_wait(seconds: int) -> str:
     if seconds < 60:
         return "1 segundo" if seconds == 1 else f"{seconds} segundos"

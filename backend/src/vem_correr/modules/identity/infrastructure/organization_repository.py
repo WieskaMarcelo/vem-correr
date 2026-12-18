@@ -52,13 +52,17 @@ class SqlAlchemyOrganizationRepository:
                 created_at=organization.created_at,
             )
         )
+        self.add_member(owner)
+
+    def add_member(self, membership: Membership) -> None:
+        """Exige o contexto da organização já definido (TenantScope.enter)."""
         self._conn.execute(
             insert(memberships).values(
-                id=owner.id,
-                organization_id=owner.organization_id,
-                user_id=owner.user_id,
-                role=owner.role.value,
-                created_at=owner.created_at,
+                id=membership.id,
+                organization_id=membership.organization_id,
+                user_id=membership.user_id,
+                role=membership.role.value,
+                created_at=membership.created_at,
             )
         )
 

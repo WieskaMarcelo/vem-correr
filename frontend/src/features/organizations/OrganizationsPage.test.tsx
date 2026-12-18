@@ -60,6 +60,10 @@ describe('Minhas organizações', () => {
     expect(item).toHaveTextContent('Pace Certo');
     expect(item).toHaveTextContent('Responsável');
     expect(item).toHaveTextContent('Em uso');
+    expect(within(item).getByRole('link', { name: 'Convidar pessoas' })).toHaveAttribute(
+      'href',
+      '/convites',
+    );
     expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ name: 'Pace Certo' });
     expect(screen.getByLabelText('Nome da organização')).toHaveValue('');
   });

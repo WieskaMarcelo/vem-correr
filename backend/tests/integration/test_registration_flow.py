@@ -26,7 +26,7 @@ def limpo(engine: Engine) -> Iterator[None]:
         with engine.begin() as conn:
             conn.execute(
                 text(
-                    "TRUNCATE identity.memberships, identity.organizations,"
+                    "TRUNCATE identity.invitations, identity.memberships, identity.organizations,"
                     " identity.rate_limit_hits, identity.audit_events,"
                     " identity.sessions, identity.login_failures,"
                     " identity.consents, identity.users"
@@ -161,15 +161,21 @@ def test_reenvio_gera_novo_link_que_ativa_a_conta(
     assert _status(engine, "ana@exemplo.com") == "active"
 
 
-def _confirmar(client: TestClient, outbox: Path) -> None:
-    token = json.loads(next(outbox.glob("*.json")).read_text(encoding="utf-8"))["token"]
+def _confirmar(client: TestClient, outbox: Path, email: str = "ana@exemplo.com") -> None:
+    token = _ultimo_token(outbox, email, assunto="Confirme seu e-mail")
     client.post("/v1/identity/email-verifications", json={"token": token})
 
 
-def _login(client: TestClient, senha: str = SENHA) -> int:
-    resposta = client.post(
-        "/v1/identity/sessions", json={"email": "ana@exemplo.com", "password": senha}
-    )
+def _ultimo_token(outbox: Path, email: str, *, assunto: str) -> str:
+    """Token do e-mail mais recente com esse assunto. Filtrar pelo assunto evita pegar o
+    link errado quando dois e-mails são gravados no mesmo segundo."""
+    mensagens = [json.loads(p.read_text(encoding="utf-8")) for p in outbox.glob("*.json")]
+    escolhidas = [m for m in mensagens if m["to"] == email and m["subject"].startswith(assunto)]
+    return str(max(escolhidas, key=lambda m: m["created_at"])["token"])
+
+
+def _login(client: TestClient, senha: str = SENHA, email: str = "ana@exemplo.com") -> int:
+    resposta = client.post("/v1/identity/sessions", json={"email": email, "password": senha})
     status_code: int = resposta.status_code
     return status_code
 
@@ -305,3 +311,54 @@ def test_ca07_organizacao_ponta_a_ponta_com_rls(
             )
         ).one()
     assert tuple(evento) == (org["id"], True)
+
+
+def test_rf08_convite_ponta_a_ponta_com_rls(
+    client: TestClient, outbox: Path, engine: Engine
+) -> None:
+    _cadastrar(client)
+    _confirmar(client, outbox)
+    assert _login(client) == 200
+    org = client.post("/v1/identity/organizations", json={"name": "Pace Certo"}).json()
+    convite = client.post(
+        "/v1/identity/invitations", json={"email": "bia@exemplo.com", "role": "coach"}
+    )
+    assert convite.status_code == 201
+    token_convite = _ultimo_token(outbox, "bia@exemplo.com", assunto="Convite para")
+    assert client.get("/v1/identity/invitations").json()["invitations"] == [convite.json()]
+    client.delete("/v1/identity/sessions/current")
+
+    # Eva, com outra conta, não consegue usar o link (o banco nem mostra o convite).
+    _cadastrar(client, "eva@exemplo.com")
+    _confirmar(client, outbox, "eva@exemplo.com")
+    assert _login(client, email="eva@exemplo.com") == 200
+    alheio = client.post("/v1/identity/invitation-acceptances", json={"token": token_convite})
+    assert alheio.json()["code"] == "invalid_invitation"
+    client.delete("/v1/identity/sessions/current")
+
+    _cadastrar(client, "bia@exemplo.com")
+    _confirmar(client, outbox, "bia@exemplo.com")
+    assert _login(client, email="bia@exemplo.com") == 200
+    aceito = client.post("/v1/identity/invitation-acceptances", json={"token": token_convite})
+
+    assert aceito.status_code == 200
+    assert aceito.json() == {"id": org["id"], "name": "Pace Certo", "role": "coach"}
+    assert client.get("/v1/identity/organizations").json()["active_organization_id"] == org["id"]
+    # Uso único.
+    repetido = client.post("/v1/identity/invitation-acceptances", json={"token": token_convite})
+    assert repetido.json()["code"] == "already_member"
+    # CA-10: como Coach, Bia não convida outro Coach.
+    negado = client.post(
+        "/v1/identity/invitations", json={"email": "caio@exemplo.com", "role": "coach"}
+    )
+    assert (negado.status_code, negado.json()["code"]) == (403, "forbidden")
+
+    with engine.connect() as conn:
+        acoes = (
+            conn.execute(
+                text("SELECT action FROM identity.audit_events WHERE organization_id IS NOT NULL")
+            )
+            .scalars()
+            .all()
+        )
+    assert sorted(acoes) == ["invitation_accepted", "invitation_created", "organization_created"]

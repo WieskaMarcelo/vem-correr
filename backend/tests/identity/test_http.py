@@ -16,13 +16,21 @@ from tests.identity.fakes import (
     FakeLegalDocuments,
     FixedClock,
     InMemoryAuditLog,
+    InMemoryInvitationRepository,
     InMemoryLoginAttempts,
     InMemoryOrganizationRepository,
     InMemoryRequestLog,
     InMemorySessionRepository,
+    RecordingTenantScope,
 )
 from tests.identity.test_register_user import SENHA_BOA, SENHA_VAZADA, Ambiente
 from vem_correr.modules.identity.application.confirm_email import ConfirmEmail
+from vem_correr.modules.identity.application.invitations import (
+    AcceptInvitation,
+    CancelInvitation,
+    InviteMember,
+    ListInvitations,
+)
 from vem_correr.modules.identity.application.organizations import (
     CreateOrganization,
     ListMyOrganizations,
@@ -36,7 +44,7 @@ from vem_correr.modules.identity.application.rate_limit import ThrottleRequests
 from vem_correr.modules.identity.application.register_user import RegisterUser
 from vem_correr.modules.identity.application.resend_verification import ResendVerification
 from vem_correr.modules.identity.application.sessions import Authenticate, Login, Logout
-from vem_correr.modules.identity.domain.user import UserStatus
+from vem_correr.modules.identity.domain.user import User, UserStatus
 from vem_correr.modules.identity.domain.value_objects import EmailAddress
 from vem_correr.modules.identity.interface.http import build_identity_router
 
@@ -55,6 +63,8 @@ class FakeUseCases:
         self.requests = InMemoryRequestLog()
         self.organizations = InMemoryOrganizationRepository()
         self.tenant_users: list[UUID] = []
+        self.invitations = InMemoryInvitationRepository()
+        self.tenant = RecordingTenantScope()
 
     @contextmanager
     def register_user(self) -> Iterator[RegisterUser]:
@@ -145,6 +155,54 @@ class FakeUseCases:
     def switch_active_organization(self, user_id: UUID) -> Iterator[SwitchActiveOrganization]:
         self.tenant_users.append(user_id)
         yield SwitchActiveOrganization(organizations=self.organizations, sessions=self.sessions)
+
+    @contextmanager
+    def invite_member(self, user: User) -> Iterator[InviteMember]:
+        self.tenant_users.append(user.id)
+        yield InviteMember(
+            organizations=self.organizations,
+            invitations=self.invitations,
+            users=self.amb.users,
+            tenant=self.tenant,
+            tokens=self.amb.tokens,
+            email_sender=self.amb.email,
+            clock=self.clock,
+            audit=self.audit,
+        )
+
+    @contextmanager
+    def list_invitations(self, user: User) -> Iterator[ListInvitations]:
+        self.tenant_users.append(user.id)
+        yield ListInvitations(
+            organizations=self.organizations,
+            invitations=self.invitations,
+            tenant=self.tenant,
+            clock=self.clock,
+        )
+
+    @contextmanager
+    def cancel_invitation(self, user: User) -> Iterator[CancelInvitation]:
+        self.tenant_users.append(user.id)
+        yield CancelInvitation(
+            organizations=self.organizations,
+            invitations=self.invitations,
+            tenant=self.tenant,
+            clock=self.clock,
+            audit=self.audit,
+        )
+
+    @contextmanager
+    def accept_invitation(self, user: User) -> Iterator[AcceptInvitation]:
+        self.tenant_users.append(user.id)
+        yield AcceptInvitation(
+            organizations=self.organizations,
+            invitations=self.invitations,
+            sessions=self.sessions,
+            tenant=self.tenant,
+            tokens=self.amb.tokens,
+            clock=self.clock,
+            audit=self.audit,
+        )
 
 
 @pytest.fixture

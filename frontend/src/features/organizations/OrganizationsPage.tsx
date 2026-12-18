@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
+import { Link } from 'react-router';
 import { ApiError, GENERIC_ERROR_MESSAGE } from '../../shared/api/http';
 import { Alert } from '../../shared/ui/Alert';
 import { TextField } from '../../shared/ui/TextField';
 import { useFocusOnChange } from '../../shared/ui/useFocusOnChange';
 import { usePageTitle } from '../../shared/ui/usePageTitle';
-import { organizationsApi, ROLE_LABELS, type MyOrganizations } from './api';
+import { invitableRoles, organizationsApi, ROLE_LABELS, type MyOrganizations } from './api';
 
 type Load =
   { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: MyOrganizations };
@@ -130,7 +131,12 @@ export function OrganizationsPage() {
                   <p className="org-role">{ROLE_LABELS[org.role]}</p>
                 </div>
                 {active ? (
-                  <span className="org-badge">Em uso</span>
+                  <div className="org-actions">
+                    <span className="org-badge">Em uso</span>
+                    {invitableRoles(org.role).length > 0 ? (
+                      <Link to="/convites">Convidar pessoas</Link>
+                    ) : null}
+                  </div>
                 ) : (
                   <button
                     type="button"
