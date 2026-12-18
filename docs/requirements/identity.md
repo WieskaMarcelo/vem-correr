@@ -19,6 +19,7 @@ O módulo A responde a três perguntas em toda requisição: quem é você (aute
 - **RF-02 Login e logout**: login com e-mail e senha; logout encerra a sessão no servidor, e não apenas no navegador.
 - **RF-03 Recuperação de senha**: envio de link de uso único com validade curta. A resposta da tela é a mesma exista ou não o e-mail, para não revelar quem tem conta. *Detalhado em 2026-12-18 (aceito pelo Marcelo):* o link vale 1 hora e um novo pedido cancela o anterior; trocar a senha encerra todas as sessões; se o e-mail ainda estava pendente, a troca o confirma; depois da troca a pessoa entra de novo.
 - **RF-04 Sessões ativas**: o usuário vê seus dispositivos conectados e pode encerrar qualquer sessão. Trocar a senha encerra todas as outras.
+- **RF-17 Entrar com Google** *(incluído na Fase 1 em 2026-12-18, a pedido do Marcelo; ADR-0007 aceita)*: a pessoa entra ou cria a conta com o Google. Uma conta existente só é vinculada se o Google confirmar o e-mail e a conta do Vem Correr já estiver confirmada. Conta nova aceita Termos e Política antes de usar. Implementação depois do envio real de e-mail.
 - **RF-05 MFA**: segundo fator por aplicativo autenticador (TOTP), opcional para todos na Fase 1 e obrigatório para o papel Owner antes do primeiro cliente real.
 
 ### Organizações e vínculos
@@ -53,7 +54,7 @@ O módulo A responde a três perguntas em toda requisição: quem é você (aute
 
 ### Fora do escopo do módulo A nesta fase
 
-Login social (Google, Apple), SSO corporativo, papéis personalizáveis pelo cliente e login por celular. O login com Google é candidato forte para logo depois do MVP.
+Login social com Apple e outros provedores, SSO corporativo, papéis personalizáveis pelo cliente e login por celular. O login com Google saiu desta lista em 2026-12-18 e virou o RF-17.
 
 ### Por que isso importa
 
@@ -111,6 +112,9 @@ Os critérios estão no formato Dado, Quando, Então (Gherkin). Cada um vira, na
 | CA-20 | RF-10 | a matriz de permissões | o CI executa | existe um teste para cada célula da matriz (permitido e negado) |
 | CA-21 | RF-02 | um usuário logado | faz logout e depois reutiliza o cookie de sessão antigo | a requisição é tratada como não autenticada, porque a sessão foi invalidada no servidor |
 | CA-22 | RF-05 | um usuário com MFA ativado | informa e-mail e senha corretos, mas um código TOTP inválido | o login é recusado, nenhuma sessão é criada e a falha fica na auditoria |
+| CA-23 | RF-17 | uma conta do Vem Correr com e-mail ainda não confirmado | alguém entra com uma conta Google do mesmo e-mail | a conta existente não é vinculada nem acessada |
+| CA-24 | RF-17 | uma conta confirmada e um Google com `email_verified=true` no mesmo e-mail | a pessoa entra com o Google | as contas são vinculadas, a sessão é criada no servidor e o login fica na auditoria |
+| CA-25 | RF-17 | uma pessoa sem conta | entra com o Google pela primeira vez | a conta é criada confirmada e só pode ser usada depois do aceite dos Termos e da Política |
 
 ### Por que isso importa
 
