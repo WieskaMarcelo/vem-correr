@@ -4,6 +4,7 @@ import math
 from dataclasses import dataclass
 
 from vem_correr.modules.identity.application.ports import (
+    AuditLog,
     Clock,
     LoginAttemptRepository,
     PasswordHasher,
@@ -11,6 +12,7 @@ from vem_correr.modules.identity.application.ports import (
     TokenService,
     UserRepository,
 )
+from vem_correr.modules.identity.domain.audit import AuditAction, AuditEvent
 from vem_correr.modules.identity.domain.errors import (
     EmailNotVerifiedError,
     InvalidCredentialsError,
@@ -40,8 +42,10 @@ class Login:
         password_hasher: PasswordHasher,
         tokens: TokenService,
         clock: Clock,
+        audit: AuditLog,
         dummy_password_hash: str,
     ) -> None:
+        self._audit = audit
         self._users = users
         self._sessions = sessions
         self._attempts = attempts
@@ -52,22 +56,29 @@ class Login:
         # que o tempo de resposta seja parecido com o de uma conta real.
         self._dummy_hash = dummy_password_hash
 
-    def execute(self, raw_email: str, raw_password: str) -> LoginResult:
+    def execute(self, raw_email: str, raw_password: str, *, ip: str | None = None) -> LoginResult:
         now = self._clock.now()
         account_key = raw_email.strip().lower()
+        user = self._find_user(raw_email)
+
+        def audit(action: AuditAction) -> None:
+            self._audit.record(
+                AuditEvent(action, occurred_at=now, user_id=user.id if user else None, ip=ip)
+            )
 
         until = locked_until(
             self._attempts.recent_failures(account_key, since=now - FAILURE_WINDOW), now=now
         )
         if until is not None:
+            audit(AuditAction.LOGIN_BLOCKED)  # CA-06
             raise TooManyLoginAttemptsError(math.ceil((until - now).total_seconds()))
 
-        user = self._find_user(raw_email)
         password_ok = self._hasher.verify(
             user.password_hash if user else self._dummy_hash, raw_password
         )
         if user is None or not password_ok:
             self._attempts.record_failure(account_key, at=now)
+            audit(AuditAction.LOGIN_FAILED)
             raise InvalidCredentialsError()
 
         # A pendência só é revelada a quem acertou a senha.
@@ -79,6 +90,7 @@ class Login:
         self._sessions.add(
             Session.open(user_id=user.id, token_hash=self._tokens.hash(raw_token), now=now)
         )
+        audit(AuditAction.LOGIN_SUCCEEDED)
         return LoginResult(raw_session_token=raw_token, user=user)
 
     def _find_user(self, raw_email: str) -> User | None:

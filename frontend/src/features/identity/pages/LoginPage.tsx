@@ -17,6 +17,7 @@ function describeWait(seconds: number): string {
 
 function errorMessage(error: unknown): string {
   if (!(error instanceof ApiError)) return GENERIC_ERROR_MESSAGE;
+  if (error.code === 'too_many_requests') return error.message;
   if (error.code === 'too_many_login_attempts' && error.retryAfterSeconds) {
     return `Muitas tentativas sem sucesso. Por segurança, tente de novo em ${describeWait(error.retryAfterSeconds)}.`;
   }

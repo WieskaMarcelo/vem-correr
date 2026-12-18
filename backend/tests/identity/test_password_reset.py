@@ -35,6 +35,7 @@ class AmbienteReset(AmbienteLogin):
             tokens=self.tokens,
             email_sender=self.email,
             clock=clock or self.clock,
+            audit=self.audit,
         ).execute(email)
 
     def redefinir(
@@ -48,6 +49,7 @@ class AmbienteReset(AmbienteLogin):
             breached_passwords=self.breached,
             tokens=self.tokens,
             clock=clock or self.clock,
+            audit=self.audit,
         ).execute(token, senha)
 
     @property

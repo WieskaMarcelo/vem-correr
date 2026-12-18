@@ -88,3 +88,35 @@ login_failures = Table(
     Column("failed_at", DateTime(timezone=True), nullable=False),
     Index("ix_login_failures_account_key_failed_at", "account_key", "failed_at"),
 )
+
+# RF-15: registro só de inclusão. user_id fica nulo em falha de login de conta
+# inexistente; o e-mail digitado não é guardado (minimização, LGPD).
+# organization_id entra em uso com o RF-06. ip: até 45 caracteres cobre IPv6.
+# Sem chave estrangeira para users, de propósito: (1) o evento é gravado em transação
+# própria enquanto a requisição pode estar alterando o mesmo usuário, e a checagem da
+# chave esperaria por essa transação (travamento encontrado nos testes); (2) a
+# auditoria precisa sobreviver à exclusão da conta (RF-14), com o id como pseudônimo.
+audit_events = Table(
+    "audit_events",
+    metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("action", String(64), nullable=False),
+    Column("occurred_at", DateTime(timezone=True), nullable=False),
+    Column("user_id", Uuid, nullable=True),
+    Column("organization_id", Uuid, nullable=True),
+    Column("ip", String(45), nullable=True),
+    Index("ix_audit_events_user_id_occurred_at", "user_id", "occurred_at"),
+    Index("ix_audit_events_occurred_at", "occurred_at"),
+)
+
+# RNF-03: pedidos aceitos por grupo de rotas e IP, numa janela deslizante. Linhas
+# antigas são apagadas a cada novo pedido do mesmo IP, então a tabela fica pequena.
+rate_limit_hits = Table(
+    "rate_limit_hits",
+    metadata,
+    Column("id", BigInteger, primary_key=True, autoincrement=True),
+    Column("bucket", String(32), nullable=False),
+    Column("client_key", String(45), nullable=False),
+    Column("hit_at", DateTime(timezone=True), nullable=False),
+    Index("ix_rate_limit_hits_bucket_client_key_hit_at", "bucket", "client_key", "hit_at"),
+)

@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
+from vem_correr.modules.identity.domain.audit import AuditEvent
 from vem_correr.modules.identity.domain.session import Session
 from vem_correr.modules.identity.domain.user import User
 from vem_correr.modules.identity.domain.value_objects import EmailAddress, LegalDocument
@@ -66,3 +67,19 @@ class LoginAttemptRepository(Protocol):
     def recent_failures(self, account_key: str, since: datetime) -> list[datetime]: ...
     def record_failure(self, account_key: str, at: datetime) -> None: ...
     def clear(self, account_key: str) -> None: ...
+
+
+class AuditLog(Protocol):
+    """Registro só de inclusão: eventos nunca são alterados nem apagados pela aplicação."""
+
+    def record(self, event: AuditEvent) -> None: ...
+
+
+class RequestLog(Protocol):
+    """Pedidos aceitos por grupo de rotas e origem (IP), para o limite do RNF-03.
+
+    `recent` devolve os pedidos estritamente depois de `since`, em ordem.
+    """
+
+    def recent(self, bucket: str, key: str, since: datetime) -> list[datetime]: ...
+    def add(self, bucket: str, key: str, at: datetime, *, prune_before: datetime) -> None: ...

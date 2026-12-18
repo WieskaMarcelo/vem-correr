@@ -1,6 +1,7 @@
 """Casos de uso da recuperação de senha (RF-03, RF-04; CA-03, CA-04, CA-05)."""
 
 from vem_correr.modules.identity.application.ports import (
+    AuditLog,
     BreachedPasswordChecker,
     Clock,
     EmailSender,
@@ -10,6 +11,7 @@ from vem_correr.modules.identity.application.ports import (
     TokenService,
     UserRepository,
 )
+from vem_correr.modules.identity.domain.audit import AuditAction, AuditEvent
 from vem_correr.modules.identity.domain.errors import (
     BreachedPasswordError,
     InvalidEmailError,
@@ -27,13 +29,15 @@ class RequestPasswordReset:
         tokens: TokenService,
         email_sender: EmailSender,
         clock: Clock,
+        audit: AuditLog,
     ) -> None:
+        self._audit = audit
         self._users = users
         self._tokens = tokens
         self._email = email_sender
         self._clock = clock
 
-    def execute(self, raw_email: str) -> None:
+    def execute(self, raw_email: str, *, ip: str | None = None) -> None:
         """Nunca levanta erro nem diz se o e-mail tem conta (CA-03)."""
         try:
             email = EmailAddress.parse(raw_email)
@@ -42,10 +46,14 @@ class RequestPasswordReset:
         user = self._users.get_by_email(email)
         if user is None:
             return
+        now = self._clock.now()
         raw_token = self._tokens.generate()
-        user.issue_password_reset_token(self._tokens.hash(raw_token), now=self._clock.now())
+        user.issue_password_reset_token(self._tokens.hash(raw_token), now=now)
         self._users.save(user)
         self._email.send_password_reset(to=user.email, name=user.name.value, raw_token=raw_token)
+        self._audit.record(
+            AuditEvent(AuditAction.RECOVERY_REQUESTED, occurred_at=now, user_id=user.id, ip=ip)
+        )
 
 
 class ResetPassword:
@@ -59,7 +67,9 @@ class ResetPassword:
         breached_passwords: BreachedPasswordChecker,
         tokens: TokenService,
         clock: Clock,
+        audit: AuditLog,
     ) -> None:
+        self._audit = audit
         self._users = users
         self._sessions = sessions
         self._attempts = attempts
@@ -68,7 +78,7 @@ class ResetPassword:
         self._tokens = tokens
         self._clock = clock
 
-    def execute(self, raw_token: str, new_password: str) -> None:
+    def execute(self, raw_token: str, new_password: str, *, ip: str | None = None) -> None:
         now = self._clock.now()
         token_hash = self._tokens.hash(raw_token)
         user = self._users.get_by_password_reset_token_hash(token_hash)
@@ -87,3 +97,6 @@ class ResetPassword:
         self._sessions.delete_all_for_user(user.id)
         # A pessoa provou controlar o e-mail; o bloqueio por senha errada perde o sentido.
         self._attempts.clear(user.email.value)
+        self._audit.record(
+            AuditEvent(AuditAction.RECOVERY_COMPLETED, occurred_at=now, user_id=user.id, ip=ip)
+        )

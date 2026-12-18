@@ -14,7 +14,9 @@ from fastapi.testclient import TestClient
 from tests.identity.fakes import (
     FakeLegalDocuments,
     FixedClock,
+    InMemoryAuditLog,
     InMemoryLoginAttempts,
+    InMemoryRequestLog,
     InMemorySessionRepository,
 )
 from tests.identity.test_register_user import SENHA_BOA, SENHA_VAZADA, Ambiente
@@ -23,6 +25,7 @@ from vem_correr.modules.identity.application.password_reset import (
     RequestPasswordReset,
     ResetPassword,
 )
+from vem_correr.modules.identity.application.rate_limit import ThrottleRequests
 from vem_correr.modules.identity.application.register_user import RegisterUser
 from vem_correr.modules.identity.application.resend_verification import ResendVerification
 from vem_correr.modules.identity.application.sessions import Authenticate, Login, Logout
@@ -41,6 +44,8 @@ class FakeUseCases:
         self.clock = amb.clock
         self.sessions = InMemorySessionRepository()
         self.attempts = InMemoryLoginAttempts()
+        self.audit = InMemoryAuditLog()
+        self.requests = InMemoryRequestLog()
 
     @contextmanager
     def register_user(self) -> Iterator[RegisterUser]:
@@ -71,6 +76,7 @@ class FakeUseCases:
             password_hasher=self.amb.hasher,
             tokens=self.amb.tokens,
             clock=self.clock,
+            audit=self.audit,
             dummy_password_hash=self.amb.hasher.hash("senha-ficticia-para-tempo-constante"),
         )
 
@@ -85,12 +91,17 @@ class FakeUseCases:
         yield Logout(sessions=self.sessions, tokens=self.amb.tokens)
 
     @contextmanager
+    def throttle(self) -> Iterator[ThrottleRequests]:
+        yield ThrottleRequests(requests=self.requests, clock=self.clock)
+
+    @contextmanager
     def request_password_reset(self) -> Iterator[RequestPasswordReset]:
         yield RequestPasswordReset(
             users=self.amb.users,
             tokens=self.amb.tokens,
             email_sender=self.amb.email,
             clock=self.clock,
+            audit=self.audit,
         )
 
     @contextmanager
@@ -103,6 +114,7 @@ class FakeUseCases:
             breached_passwords=self.amb.breached,
             tokens=self.amb.tokens,
             clock=self.clock,
+            audit=self.audit,
         )
 
 
