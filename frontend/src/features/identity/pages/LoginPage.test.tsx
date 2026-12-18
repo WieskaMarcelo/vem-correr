@@ -131,3 +131,24 @@ describe('Página de login (RF-02)', () => {
     await expectNoAxeViolations(container);
   });
 });
+
+describe('Limite por IP (RNF-03)', () => {
+  it('mostra a mensagem do servidor quando a rede passou do limite', async () => {
+    installFakeApi({
+      ...ANONYMOUS,
+      'POST /v1/identity/sessions': {
+        status: 429,
+        body: {
+          detail: 'Muitos pedidos vindos da sua rede. Por segurança, tente de novo em 15 minutos.',
+          code: 'too_many_requests',
+        },
+        headers: { 'Retry-After': '900' },
+      },
+    });
+    renderRoute('/entrar');
+
+    await submitLogin();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('tente de novo em 15 minutos');
+  });
+});

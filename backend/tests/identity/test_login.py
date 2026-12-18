@@ -4,7 +4,12 @@ from datetime import timedelta
 
 import pytest
 
-from tests.identity.fakes import FixedClock, InMemoryLoginAttempts, InMemorySessionRepository
+from tests.identity.fakes import (
+    FixedClock,
+    InMemoryAuditLog,
+    InMemoryLoginAttempts,
+    InMemorySessionRepository,
+)
 from tests.identity.test_register_user import SENHA_BOA, Ambiente, _comando
 from vem_correr.modules.identity.application.confirm_email import ConfirmEmail
 from vem_correr.modules.identity.application.sessions import Authenticate, Login, Logout
@@ -22,6 +27,7 @@ class AmbienteLogin(Ambiente):
         super().__init__()
         self.sessions = InMemorySessionRepository()
         self.attempts = InMemoryLoginAttempts()
+        self.audit = InMemoryAuditLog()
         self.caso_de_uso.execute(_comando())
         if confirmar:
             ConfirmEmail(users=self.users, tokens=self.tokens, clock=self.clock).execute(
@@ -36,6 +42,7 @@ class AmbienteLogin(Ambiente):
             password_hasher=self.hasher,
             tokens=self.tokens,
             clock=clock or self.clock,
+            audit=self.audit,
             dummy_password_hash=self.hasher.hash("senha-ficticia-para-tempo-constante"),
         )
 

@@ -1,0 +1,29 @@
+"""Evento de auditoria (RF-15).
+
+Responde quem (user_id), o quê (action), quando (occurred_at), em qual organização
+(organization_id, a partir do RF-06) e de onde (ip). Por minimização de dados, não
+guarda e-mail digitado, senha, token nem hash (RNF-05).
+"""
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from enum import StrEnum
+from uuid import UUID, uuid4
+
+
+class AuditAction(StrEnum):
+    LOGIN_SUCCEEDED = "login_succeeded"
+    LOGIN_FAILED = "login_failed"
+    LOGIN_BLOCKED = "login_blocked"
+    RECOVERY_REQUESTED = "password_reset_requested"
+    RECOVERY_COMPLETED = "password_reset_completed"
+
+
+@dataclass(frozen=True, slots=True)
+class AuditEvent:
+    action: AuditAction
+    occurred_at: datetime
+    user_id: UUID | None = None
+    ip: str | None = None
+    organization_id: UUID | None = None
+    id: UUID = field(default_factory=uuid4)

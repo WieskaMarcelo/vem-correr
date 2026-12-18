@@ -26,7 +26,8 @@ def limpo(engine: Engine) -> Iterator[None]:
         with engine.begin() as conn:
             conn.execute(
                 text(
-                    "TRUNCATE identity.sessions, identity.login_failures,"
+                    "TRUNCATE identity.rate_limit_hits, identity.audit_events,"
+                    " identity.sessions, identity.login_failures,"
                     " identity.consents, identity.users"
                 )
             )
@@ -232,3 +233,38 @@ def test_rf03_recuperacao_de_senha_ponta_a_ponta(
         "/v1/identity/password-reset-confirmations", json={"token": token, "password": nova}
     )
     assert reuso.status_code == 400  # CA-04
+
+
+def test_ca06_bloqueio_e_falhas_ficam_na_auditoria(
+    client: TestClient, engine: Engine, outbox: Path
+) -> None:
+    _cadastrar(client)
+    _confirmar(client, outbox)
+    for _ in range(5):
+        assert _login(client, "senha errada qualquer") == 401
+    assert _login(client) == 429
+    assert _login(client) == 429
+
+    with engine.connect() as conn:
+        acoes = conn.execute(
+            text("SELECT action, ip IS NOT NULL FROM identity.audit_events ORDER BY occurred_at")
+        ).all()
+    assert [a for a, _ in acoes] == ["login_failed"] * 5 + ["login_blocked"] * 2
+    assert all(tem_ip for _, tem_ip in acoes)
+
+
+def test_rnf03_limite_por_ip_nas_rotas_que_enviam_email(client: TestClient) -> None:
+    respostas = [
+        client.post("/v1/identity/password-resets", json={"email": f"p{i}@exemplo.com"})
+        for i in range(10)
+    ]
+    assert {r.status_code for r in respostas} == {202}
+
+    # Cadastro, reenvio e recuperação contam juntos.
+    bloqueada = client.post("/v1/identity/verification-resends", json={"email": "x@exemplo.com"})
+
+    assert bloqueada.status_code == 429
+    assert bloqueada.json()["code"] == "too_many_requests"
+    assert int(bloqueada.headers["Retry-After"]) > 0
+    assert _cadastrar(client, "nova@exemplo.com") == 429
+    assert _login(client) != 429  # o login tem limite próprio

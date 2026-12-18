@@ -90,3 +90,21 @@ class InvalidPasswordResetTokenError(IdentityError):
 class ExpiredPasswordResetTokenError(IdentityError):
     def __init__(self) -> None:
         super().__init__("Este link de redefinição de senha venceu. Peça um novo link.")
+
+
+class TooManyRequestsError(IdentityError):
+    """Limite por IP nas rotas públicas (RNF-03)."""
+
+    def __init__(self, retry_after_seconds: int) -> None:
+        self.retry_after_seconds = retry_after_seconds
+        super().__init__(
+            "Muitos pedidos vindos da sua rede. Por segurança, "
+            f"tente de novo em {_describe_wait(retry_after_seconds)}."
+        )
+
+
+def _describe_wait(seconds: int) -> str:
+    if seconds < 60:
+        return "1 segundo" if seconds == 1 else f"{seconds} segundos"
+    minutes = -(-seconds // 60)  # arredonda para cima
+    return "1 minuto" if minutes == 1 else f"{minutes} minutos"

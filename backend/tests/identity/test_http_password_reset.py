@@ -66,3 +66,16 @@ def test_senha_fraca_ou_vazada_responde_422_com_codigo(amb: AmbienteLogin) -> No
 
     assert (fraca.status_code, fraca.json()["code"]) == (422, "weak_password")
     assert (vazada.status_code, vazada.json()["code"]) == (422, "breached_password")
+
+
+def test_rnf03_pedidos_demais_do_mesmo_ip_recebem_429(amb: AmbienteLogin) -> None:
+    client = _client(amb)
+    for _ in range(10):
+        assert client.post(PEDIDO, json={"email": "ana@exemplo.com"}).status_code == 202
+
+    resposta = client.post(PEDIDO, json={"email": "ana@exemplo.com"})
+
+    assert resposta.status_code == 429
+    assert resposta.json()["code"] == "too_many_requests"
+    assert resposta.headers["Retry-After"] == str(15 * 60)
+    assert len(amb.email.password_resets) == 10

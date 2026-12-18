@@ -22,9 +22,13 @@ from vem_correr.modules.identity.application.ports import (
     EmailSender,
     LegalDocumentCatalog,
 )
+from vem_correr.modules.identity.application.rate_limit import ThrottleRequests
 from vem_correr.modules.identity.application.register_user import RegisterUser
 from vem_correr.modules.identity.application.resend_verification import ResendVerification
 from vem_correr.modules.identity.application.sessions import Authenticate, Login, Logout
+from vem_correr.modules.identity.domain.audit import AuditEvent
+from vem_correr.modules.identity.infrastructure.audit_log import SqlAlchemyAuditLog
+from vem_correr.modules.identity.infrastructure.request_log import SqlAlchemyRequestLog
 from vem_correr.modules.identity.infrastructure.security import (
     Argon2PasswordHasher,
     SecureTokenService,
@@ -62,6 +66,23 @@ class _IndependentLoginAttempts:
             SqlAlchemyLoginAttempts(conn).clear(account_key)
 
 
+class _IndependentAuditLog:
+    """Grava cada evento de auditoria em transação própria.
+
+    Pelo mesmo motivo das tentativas: falha de login e bloqueio terminam em exceção,
+    que desfaz a transação da requisição, e a auditoria precisa sobreviver (CA-06).
+    Efeito colateral aceito: um evento de sucesso pode ficar gravado mesmo se a
+    transação principal falhar logo depois; a auditoria registra a tentativa.
+    """
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def record(self, event: AuditEvent) -> None:
+        with self._engine.begin() as conn:
+            SqlAlchemyAuditLog(conn).record(event)
+
+
 class SqlIdentityUseCases:
     """Cada caso de uso roda numa transação: confirma se tudo der certo, desfaz se falhar."""
 
@@ -82,6 +103,7 @@ class SqlIdentityUseCases:
         self._hasher = Argon2PasswordHasher()
         self._tokens = SecureTokenService()
         self._attempts = _IndependentLoginAttempts(engine)
+        self._audit = _IndependentAuditLog(engine)
         self._dummy_hash = self._hasher.hash("senha-ficticia-para-tempo-constante")
 
     @contextmanager
@@ -127,6 +149,7 @@ class SqlIdentityUseCases:
                 password_hasher=self._hasher,
                 tokens=self._tokens,
                 clock=self._clock,
+                audit=self._audit,
                 dummy_password_hash=self._dummy_hash,
             )
 
@@ -153,6 +176,7 @@ class SqlIdentityUseCases:
                 tokens=self._tokens,
                 email_sender=self._email,
                 clock=self._clock,
+                audit=self._audit,
             )
 
     @contextmanager
@@ -166,4 +190,11 @@ class SqlIdentityUseCases:
                 breached_passwords=self._breached,
                 tokens=self._tokens,
                 clock=self._clock,
+                audit=self._audit,
             )
+
+    @contextmanager
+    def throttle(self) -> Iterator[ThrottleRequests]:
+        # Transação própria: o pedido conta mesmo que a rota depois termine em erro.
+        with self._engine.begin() as conn:
+            yield ThrottleRequests(requests=SqlAlchemyRequestLog(conn), clock=self._clock)

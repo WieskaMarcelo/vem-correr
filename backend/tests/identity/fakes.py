@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from uuid import UUID
 
+from vem_correr.modules.identity.domain.audit import AuditAction, AuditEvent
 from vem_correr.modules.identity.domain.session import Session
 from vem_correr.modules.identity.domain.user import User
 from vem_correr.modules.identity.domain.value_objects import EmailAddress, LegalDocument
@@ -150,3 +151,26 @@ class InMemoryLoginAttempts:
 
     def clear(self, account_key: str) -> None:
         self.failures.pop(account_key, None)
+
+
+class InMemoryAuditLog:
+    def __init__(self) -> None:
+        self.events: list[AuditEvent] = []
+
+    def record(self, event: AuditEvent) -> None:
+        self.events.append(event)
+
+    def actions(self) -> list[AuditAction]:
+        return [e.action for e in self.events]
+
+
+class InMemoryRequestLog:
+    def __init__(self) -> None:
+        self.hits: dict[tuple[str, str], list[datetime]] = {}
+
+    def recent(self, bucket: str, key: str, since: datetime) -> list[datetime]:
+        return sorted(h for h in self.hits.get((bucket, key), []) if h > since)
+
+    def add(self, bucket: str, key: str, at: datetime, *, prune_before: datetime) -> None:
+        kept = [h for h in self.hits.get((bucket, key), []) if h > prune_before]
+        self.hits[(bucket, key)] = [*kept, at]
