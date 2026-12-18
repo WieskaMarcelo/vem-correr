@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { GENERIC_ERROR_MESSAGE } from '../../../shared/api/http';
 import { Alert } from '../../../shared/ui/Alert';
 import { useFocusOnChange } from '../../../shared/ui/useFocusOnChange';
@@ -46,7 +47,9 @@ export function AccountPage() {
         </div>
       </dl>
       <p className="note">
-        Sua conta está ativa. Organizações, atletas e treinos chegam nas próximas etapas.
+        Sua conta está ativa. Crie ou escolha a sua assessoria em{' '}
+        <Link to="/organizacoes">Minhas organizações</Link>. Atletas e treinos chegam nas próximas
+        etapas.
       </p>
       <button
         type="button"

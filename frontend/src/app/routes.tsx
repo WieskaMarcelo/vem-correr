@@ -5,6 +5,7 @@ import { ForgotPasswordPage } from '../features/identity/pages/ForgotPasswordPag
 import { LoginPage } from '../features/identity/pages/LoginPage';
 import { RegisterPage } from '../features/identity/pages/RegisterPage';
 import { ResetPasswordPage } from '../features/identity/pages/ResetPasswordPage';
+import { OrganizationsPage } from '../features/organizations/OrganizationsPage';
 import { HomePage } from '../pages/HomePage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { Layout } from './Layout';
@@ -28,6 +29,14 @@ export const routes: RouteObject[] = [
         element: (
           <RequireSession>
             <AccountPage />
+          </RequireSession>
+        ),
+      },
+      {
+        path: 'organizacoes',
+        element: (
+          <RequireSession>
+            <OrganizationsPage />
           </RequireSession>
         ),
       },

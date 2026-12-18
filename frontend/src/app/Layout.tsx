@@ -21,9 +21,14 @@ export function Layout() {
           <nav aria-label="Principal">
             <ul className="nav-list">
               {authenticated ? (
-                <li>
-                  <NavLink to="/conta">Minha conta</NavLink>
-                </li>
+                <>
+                  <li>
+                    <NavLink to="/organizacoes">Organizações</NavLink>
+                  </li>
+                  <li>
+                    <NavLink to="/conta">Minha conta</NavLink>
+                  </li>
+                </>
               ) : (
                 <>
                   <li>
