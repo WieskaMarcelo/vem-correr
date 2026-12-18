@@ -1,0 +1,489 @@
+/*
+ * Identidade visual própria do Vem Correr (sem copiar referências de mercado).
+ * Cores escolhidas com contraste WCAG AA (RNF-12): texto 4,5:1, componentes 3:1.
+ */
+:root {
+  --color-ink: #17201f;
+  --color-muted: #4a5654;
+  --color-bg: #f6f5f0;
+  --color-surface: #ffffff;
+  --color-line: #d9dcd6;
+  --color-brand: #0f3d3e;
+  --color-brand-strong: #0a2b2c;
+  --color-accent: #d4f36b;
+  --color-error: #a4161a;
+  --color-error-bg: #fdecec;
+  --color-success: #1b5e20;
+  --color-success-bg: #eaf6e9;
+  --color-info-bg: #eef3f3;
+  --radius: 10px;
+  --shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 4px 16px rgb(0 0 0 / 6%);
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  color-scheme: light;
+  font-family: var(--font);
+  line-height: 1.55;
+  color: var(--color-ink);
+  background: var(--color-bg);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+#root {
+  display: contents;
+}
+
+main {
+  flex: 1;
+}
+
+main:focus {
+  outline: none;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+a {
+  color: var(--color-brand);
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  color: var(--color-brand-strong);
+}
+
+/* Foco sempre visível para quem navega por teclado (WCAG 2.4.7). */
+:focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+.container {
+  width: min(1080px, 100% - 2.5rem);
+  margin-inline: auto;
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  padding: 0.6rem 1rem;
+  background: var(--color-accent);
+  color: var(--color-ink);
+  border-radius: var(--radius);
+  z-index: 10;
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+/* Cabeçalho */
+.site-header {
+  background: var(--color-brand);
+  color: #fff;
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 4rem;
+}
+
+.site-header :focus-visible {
+  outline-color: var(--color-accent);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: #fff;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+
+.brand:hover {
+  color: #fff;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 8px;
+  background: var(--color-accent);
+  color: var(--color-brand);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.nav-list {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-list a {
+  display: inline-block;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  color: #fff;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.nav-list a:hover,
+.nav-list a.active {
+  background: rgb(255 255 255 / 12%);
+  color: #fff;
+}
+
+.nav-list a.nav-cta {
+  background: var(--color-accent);
+  color: var(--color-brand);
+}
+
+/* Página inicial */
+.hero {
+  background:
+    radial-gradient(circle at 85% 20%, rgb(212 243 107 / 22%), transparent 45%),
+    linear-gradient(160deg, var(--color-brand) 0%, var(--color-brand-strong) 100%);
+  color: #fff;
+}
+
+.hero-inner {
+  padding-block: clamp(3rem, 9vw, 6.5rem);
+  max-width: 46rem;
+  margin-left: max(1.25rem, (100% - 1080px) / 2);
+}
+
+.eyebrow {
+  margin: 0 0 0.75rem;
+  color: var(--color-accent);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+}
+
+.hero h1 {
+  margin: 0;
+  font-size: clamp(2rem, 5.5vw, 3.4rem);
+}
+
+.lead {
+  font-size: clamp(1.05rem, 2.2vw, 1.25rem);
+  color: rgb(255 255 255 / 88%);
+  max-width: 38rem;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.hero :focus-visible {
+  outline-color: var(--color-accent);
+}
+
+.hero .button-primary {
+  background: var(--color-accent);
+  color: var(--color-brand);
+  border-color: var(--color-accent);
+}
+
+.hero .button-secondary {
+  background: transparent;
+  color: #fff;
+  border-color: rgb(255 255 255 / 70%);
+}
+
+.pillars {
+  padding-block: 3rem 4rem;
+}
+
+.pillar-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: pilar;
+}
+
+.pillar {
+  counter-increment: pilar;
+  padding: 1.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.pillar::before {
+  content: counter(pilar, decimal-leading-zero);
+  display: block;
+  color: var(--color-brand);
+  font-weight: 800;
+  font-size: 0.9rem;
+  margin-bottom: 0.5rem;
+}
+
+.pillar h3 {
+  margin: 0 0 0.4rem;
+}
+
+.pillar p {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.note {
+  margin-top: 2rem;
+  padding: 1rem 1.25rem;
+  background: var(--color-info-bg);
+  border-left: 4px solid var(--color-brand);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  color: var(--color-muted);
+}
+
+/* Páginas de formulário */
+.page {
+  padding-block: 2.5rem 4rem;
+}
+
+.narrow {
+  max-width: 30rem;
+}
+
+.lead-small {
+  color: var(--color-muted);
+  margin-top: -0.5rem;
+}
+
+.form {
+  display: grid;
+  gap: 1.1rem;
+  margin-top: 1.5rem;
+  padding: 1.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.field {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.field label,
+.consents legend {
+  font-weight: 600;
+}
+
+.field input {
+  font: inherit;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #8a9592;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--color-ink);
+}
+
+.field input[aria-invalid='true'],
+.checkbox input[aria-invalid='true'] {
+  border-color: var(--color-error);
+  outline: 2px solid var(--color-error);
+}
+
+.field-hint {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+}
+
+.field-error {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--color-error);
+}
+
+.consents {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  cursor: pointer;
+}
+
+.checkbox input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.2rem;
+  accent-color: var(--color-brand);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.9rem;
+  padding: 0.6rem 1.3rem;
+  border: 2px solid var(--color-brand);
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button-primary {
+  background: var(--color-brand);
+  color: #fff;
+}
+
+.button-primary:hover {
+  background: var(--color-brand-strong);
+  color: #fff;
+}
+
+.button-secondary {
+  background: transparent;
+  color: var(--color-brand);
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.alert {
+  margin-block: 1rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--radius);
+  border-left: 4px solid;
+}
+
+.alert-success {
+  background: var(--color-success-bg);
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+.alert-error {
+  background: var(--color-error-bg);
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
+.alert-info {
+  background: var(--color-info-bg);
+  border-color: var(--color-brand);
+}
+
+.subsection {
+  margin-top: 2.5rem;
+}
+
+.details {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+}
+
+.details div {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.details dt {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.details dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.site-footer {
+  border-top: 1px solid var(--color-line);
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button,
+  .nav-list a {
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+}
+
+/* Celular: cabeçalho numa linha só, sem quebrar "Vem Correr" nem "Criar conta". */
+.brand-name,
+.nav-list a {
+  white-space: nowrap;
+}
+
+@media (max-width: 30rem) {
+  .container {
+    width: calc(100% - 1.5rem);
+  }
+
+  .header-inner {
+    gap: 0.5rem;
+  }
+
+  .brand {
+    font-size: 1rem;
+  }
+
+  .nav-list {
+    gap: 0.25rem;
+  }
+
+  .nav-list a {
+    padding: 0.4rem 0.65rem;
+    font-size: 0.95rem;
+  }
+}
