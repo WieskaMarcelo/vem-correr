@@ -2,16 +2,19 @@
 
 Cada módulo tem seu próprio schema no PostgreSQL, e nenhum outro módulo acessa
 estas tabelas diretamente (ADR-0001). Usuários ficam fora dos tenants (ADR-0002),
-por isso estas tabelas não têm organization_id nem RLS.
+por isso as tabelas de conta não têm organization_id nem RLS. Organizações e
+vínculos são dados de tenant e têm RLS (migração 0006, ADR-0006).
 """
 
 from sqlalchemy import (
     BigInteger,
+    CheckConstraint,
     Column,
     DateTime,
     ForeignKey,
     Index,
     MetaData,
+    PrimaryKeyConstraint,
     String,
     Table,
     Uuid,
@@ -119,4 +122,36 @@ rate_limit_hits = Table(
     Column("client_key", String(45), nullable=False),
     Column("hit_at", DateTime(timezone=True), nullable=False),
     Index("ix_rate_limit_hits_bucket_client_key_hit_at", "bucket", "client_key", "hit_at"),
+)
+
+# RF-06: a organização é o próprio tenant; o id dela é o organization_id dos dados.
+organizations = Table(
+    "organizations",
+    metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("name", String(120), nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+
+# Vínculo usuário-organização com papel. Fica dentro do tenant (ADR-0002).
+memberships = Table(
+    "memberships",
+    metadata,
+    Column(
+        "organization_id",
+        Uuid,
+        ForeignKey(f"{SCHEMA}.organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column(
+        "user_id",
+        Uuid,
+        ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("role", String(16), nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    PrimaryKeyConstraint("organization_id", "user_id", name="pk_memberships"),
+    CheckConstraint("role IN ('owner', 'coach', 'athlete')", name="ck_memberships_role"),
+    Index("ix_memberships_user_id", "user_id"),
 )

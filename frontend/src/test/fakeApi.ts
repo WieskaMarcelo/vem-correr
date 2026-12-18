@@ -53,4 +53,5 @@ export const ANA = { id: 'u-1', name: 'Ana Teste', email: 'ana@exemplo.com' };
 
 export const AUTHENTICATED: Routes = {
   'GET /v1/identity/me': { status: 200, body: ANA },
+  'GET /v1/identity/organizations': { status: 200, body: { organizations: [] } },
 };

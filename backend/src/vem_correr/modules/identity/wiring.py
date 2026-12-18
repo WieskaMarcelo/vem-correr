@@ -12,6 +12,10 @@ from datetime import datetime
 from sqlalchemy import Engine
 
 from vem_correr.modules.identity.application.confirm_email import ConfirmEmail
+from vem_correr.modules.identity.application.organizations import (
+    CreateOrganization,
+    ListMyOrganizations,
+)
 from vem_correr.modules.identity.application.password_reset import (
     RequestPasswordReset,
     ResetPassword,
@@ -28,6 +32,9 @@ from vem_correr.modules.identity.application.resend_verification import ResendVe
 from vem_correr.modules.identity.application.sessions import Authenticate, Login, Logout
 from vem_correr.modules.identity.domain.audit import AuditEvent
 from vem_correr.modules.identity.infrastructure.audit_log import SqlAlchemyAuditLog
+from vem_correr.modules.identity.infrastructure.organization_repository import (
+    SqlAlchemyOrganizationRepository,
+)
 from vem_correr.modules.identity.infrastructure.request_log import SqlAlchemyRequestLog
 from vem_correr.modules.identity.infrastructure.security import (
     Argon2PasswordHasher,
@@ -198,3 +205,18 @@ class SqlIdentityUseCases:
         # Transação própria: o pedido conta mesmo que a rota depois termine em erro.
         with self._engine.begin() as conn:
             yield ThrottleRequests(requests=SqlAlchemyRequestLog(conn), clock=self._clock)
+
+    @contextmanager
+    def create_organization(self) -> Iterator[CreateOrganization]:
+        # Auditoria na mesma transação: a criação e o registro ficam juntos ou nenhum fica.
+        with self._engine.begin() as conn:
+            yield CreateOrganization(
+                organizations=SqlAlchemyOrganizationRepository(conn),
+                clock=self._clock,
+                audit=SqlAlchemyAuditLog(conn),
+            )
+
+    @contextmanager
+    def list_my_organizations(self) -> Iterator[ListMyOrganizations]:
+        with self._engine.begin() as conn:
+            yield ListMyOrganizations(organizations=SqlAlchemyOrganizationRepository(conn))

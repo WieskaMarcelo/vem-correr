@@ -9,6 +9,7 @@ from typing import Protocol
 from uuid import UUID
 
 from vem_correr.modules.identity.domain.audit import AuditEvent
+from vem_correr.modules.identity.domain.organization import Membership, Organization
 from vem_correr.modules.identity.domain.session import Session
 from vem_correr.modules.identity.domain.user import User
 from vem_correr.modules.identity.domain.value_objects import EmailAddress, LegalDocument
@@ -83,3 +84,12 @@ class RequestLog(Protocol):
 
     def recent(self, bucket: str, key: str, since: datetime) -> list[datetime]: ...
     def add(self, bucket: str, key: str, at: datetime, *, prune_before: datetime) -> None: ...
+
+
+class OrganizationRepository(Protocol):
+    """Organizações e vínculos (RF-06). Dados de tenant: o banco aplica RLS (ADR-0002)."""
+
+    def add(self, organization: Organization, owner: Membership) -> None: ...
+    def list_for_user(self, user_id: UUID) -> list[tuple[Organization, Membership]]:
+        """Vínculos do usuário em todas as organizações, por nome."""
+        ...

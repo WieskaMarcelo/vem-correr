@@ -108,3 +108,18 @@ def _describe_wait(seconds: int) -> str:
         return "1 segundo" if seconds == 1 else f"{seconds} segundos"
     minutes = -(-seconds // 60)  # arredonda para cima
     return "1 minuto" if minutes == 1 else f"{minutes} minutos"
+
+
+class InvalidOrganizationNameError(IdentityError):
+    def __init__(self) -> None:
+        super().__init__("Informe um nome de organização com 2 a 120 caracteres.")
+
+
+class LastOwnerError(IdentityError):
+    """CA-08: toda organização tem sempre pelo menos um Owner (RF-06)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "A organização precisa de pelo menos um Owner. "
+            "Promova outra pessoa a Owner antes de sair ou mudar o seu papel."
+        )

@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from vem_correr.modules.identity.domain.audit import AuditAction, AuditEvent
+from vem_correr.modules.identity.domain.organization import Membership, Organization
 from vem_correr.modules.identity.domain.session import Session
 from vem_correr.modules.identity.domain.user import User
 from vem_correr.modules.identity.domain.value_objects import EmailAddress, LegalDocument
@@ -174,3 +175,21 @@ class InMemoryRequestLog:
     def add(self, bucket: str, key: str, at: datetime, *, prune_before: datetime) -> None:
         kept = [h for h in self.hits.get((bucket, key), []) if h > prune_before]
         self.hits[(bucket, key)] = [*kept, at]
+
+
+class InMemoryOrganizationRepository:
+    def __init__(self) -> None:
+        self.organizations: dict[UUID, Organization] = {}
+        self.memberships: list[Membership] = []
+
+    def add(self, organization: Organization, owner: Membership) -> None:
+        self.organizations[organization.id] = organization
+        self.memberships.append(owner)
+
+    def list_for_user(self, user_id: UUID) -> list[tuple[Organization, Membership]]:
+        pares = [
+            (self.organizations[m.organization_id], m)
+            for m in self.memberships
+            if m.user_id == user_id
+        ]
+        return sorted(pares, key=lambda par: par[0].name.value.lower())

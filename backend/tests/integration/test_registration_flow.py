@@ -6,58 +6,13 @@ e depois de cada teste.
 
 import json
 import logging
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
-from tests.identity.fakes import FakeBreachedPasswordChecker
-from vem_correr.app import create_app
-from vem_correr.settings import Settings
-
 SENHA = "corrida-longa-42"
-
-
-@pytest.fixture
-def limpo(engine: Engine) -> Iterator[None]:
-    def limpar() -> None:
-        with engine.begin() as conn:
-            conn.execute(
-                text(
-                    "TRUNCATE identity.rate_limit_hits, identity.audit_events,"
-                    " identity.sessions, identity.login_failures,"
-                    " identity.consents, identity.users"
-                )
-            )
-
-    limpar()
-    yield
-    limpar()
-
-
-@pytest.fixture
-def outbox(tmp_path: Path) -> Path:
-    return tmp_path / "outbox"
-
-
-@pytest.fixture
-def client(engine: Engine, database_url: str, outbox: Path, limpo: None) -> TestClient:
-    settings = Settings(
-        database_url=database_url,
-        email_backend="file",
-        dev_outbox_dir=outbox,
-        app_base_url="http://localhost:5173",
-        terms_version="t-1",
-        privacy_version="p-1",
-    )
-    app = create_app(
-        settings,
-        engine=engine,
-        breached_passwords=FakeBreachedPasswordChecker({"1234567890"}),
-    )
-    return TestClient(app, base_url="https://testserver")
 
 
 def _cadastrar(client: TestClient, email: str = "ana@exemplo.com") -> int:
@@ -165,10 +120,8 @@ def _confirmar(client: TestClient, outbox: Path) -> None:
     client.post("/v1/identity/email-verifications", json={"token": token})
 
 
-def _login(client: TestClient, senha: str = SENHA) -> int:
-    resposta = client.post(
-        "/v1/identity/sessions", json={"email": "ana@exemplo.com", "password": senha}
-    )
+def _login(client: TestClient, senha: str = SENHA, email: str = "ana@exemplo.com") -> int:
+    resposta = client.post("/v1/identity/sessions", json={"email": email, "password": senha})
     status_code: int = resposta.status_code
     return status_code
 

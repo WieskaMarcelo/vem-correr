@@ -1,5 +1,5 @@
 /**
- * Contrato do módulo de identidade visto pelo front-end (RF-01, RF-02 e RF-03).
+ * Contrato do módulo de identidade visto pelo front-end (RF-01, RF-02, RF-03 e RF-06).
  * Os tipos espelham os modelos Pydantic de backend/.../identity/interface/http.py.
  */
 import { ApiError, apiRequest } from '../../shared/api/http';
@@ -8,6 +8,14 @@ export interface User {
   id: string;
   name: string;
   email: string;
+}
+
+export type Role = 'owner' | 'coach' | 'athlete';
+
+export interface Organization {
+  id: string;
+  name: string;
+  role: Role;
 }
 
 export interface LegalDocuments {
@@ -38,6 +46,23 @@ function asUser(payload: unknown): User {
     const { id, name, email } = payload as Record<string, unknown>;
     if (typeof id === 'string' && typeof name === 'string' && typeof email === 'string') {
       return { id, name, email };
+    }
+  }
+  throw new ApiError(500, 'unexpected', 'Resposta inesperada do servidor.', null);
+}
+
+const ROLES: readonly string[] = ['owner', 'coach', 'athlete'];
+
+function asOrganization(payload: unknown): Organization {
+  if (typeof payload === 'object' && payload !== null) {
+    const { id, name, role } = payload as Record<string, unknown>;
+    if (
+      typeof id === 'string' &&
+      typeof name === 'string' &&
+      typeof role === 'string' &&
+      ROLES.includes(role)
+    ) {
+      return { id, name, role: role as Role };
     }
   }
   throw new ApiError(500, 'unexpected', 'Resposta inesperada do servidor.', null);
@@ -94,5 +119,21 @@ export const identityApi = {
       if (error instanceof ApiError && error.status === 401) return null;
       throw error;
     }
+  },
+
+  async myOrganizations(): Promise<Organization[]> {
+    const payload = await apiRequest('GET', `${BASE}/organizations`);
+    const list =
+      typeof payload === 'object' && payload !== null
+        ? (payload as { organizations?: unknown }).organizations
+        : null;
+    if (!Array.isArray(list)) {
+      throw new ApiError(500, 'unexpected', 'Resposta inesperada do servidor.', null);
+    }
+    return list.map(asOrganization);
+  },
+
+  async createOrganization(name: string): Promise<Organization> {
+    return asOrganization(await apiRequest('POST', `${BASE}/organizations`, { name }));
   },
 };

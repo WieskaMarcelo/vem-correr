@@ -17,6 +17,7 @@ class AuditAction(StrEnum):
     LOGIN_BLOCKED = "login_blocked"
     RECOVERY_REQUESTED = "password_reset_requested"
     RECOVERY_COMPLETED = "password_reset_completed"
+    ORGANIZATION_CREATED = "organization_created"
 
 
 @dataclass(frozen=True, slots=True)

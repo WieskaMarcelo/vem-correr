@@ -38,4 +38,23 @@ describe('identityApi', () => {
     ).rejects.toMatchObject({ code: 'unexpected' });
     await expect(identityApi.legalDocuments()).rejects.toMatchObject({ code: 'unexpected' });
   });
+
+  it('organizações: valida o formato da resposta', async () => {
+    installFakeApi({
+      'GET /v1/identity/organizations': { status: 200, body: { organizations: [{ id: 'o' }] } },
+      'POST /v1/identity/organizations': {
+        status: 201,
+        body: { id: 'o', name: 'X', role: 'admin' },
+      },
+    });
+    await expect(identityApi.myOrganizations()).rejects.toMatchObject({ code: 'unexpected' });
+    await expect(identityApi.createOrganization('X')).rejects.toMatchObject({
+      code: 'unexpected',
+    });
+  });
+
+  it('organizações: recusa lista ausente', async () => {
+    installFakeApi({ 'GET /v1/identity/organizations': { status: 200, body: {} } });
+    await expect(identityApi.myOrganizations()).rejects.toMatchObject({ code: 'unexpected' });
+  });
 });

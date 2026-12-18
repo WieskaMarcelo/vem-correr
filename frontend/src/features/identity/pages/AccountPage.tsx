@@ -3,6 +3,7 @@ import { GENERIC_ERROR_MESSAGE } from '../../../shared/api/http';
 import { Alert } from '../../../shared/ui/Alert';
 import { useFocusOnChange } from '../../../shared/ui/useFocusOnChange';
 import { usePageTitle } from '../../../shared/ui/usePageTitle';
+import { OrganizationsSection } from '../OrganizationsSection';
 import { useSession } from '../session';
 
 export function AccountPage() {
@@ -45,9 +46,8 @@ export function AccountPage() {
           <dd>{user.email}</dd>
         </div>
       </dl>
-      <p className="note">
-        Sua conta está ativa. Organizações, atletas e treinos chegam nas próximas etapas.
-      </p>
+      <OrganizationsSection />
+      <p className="note">Convites, atletas e treinos chegam nas próximas etapas.</p>
       <button
         type="button"
         className="button button-secondary"

@@ -18,6 +18,7 @@ describe('Página de login (RF-02)', () => {
     const api = installFakeApi({
       ...ANONYMOUS,
       'POST /v1/identity/sessions': { status: 200, body: { user: ANA } },
+      'GET /v1/identity/organizations': { status: 200, body: { organizations: [] } },
     });
     const { router } = renderRoute('/entrar');
 
@@ -25,7 +26,7 @@ describe('Página de login (RF-02)', () => {
 
     expect(await screen.findByRole('heading', { name: 'Olá, Ana Teste' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/conta');
-    expect(api.calls.at(-1)?.body).toEqual({
+    expect(api.calls.find((call) => call.method === 'POST')?.body).toEqual({
       email: 'ana@exemplo.com',
       password: 'uma frase longa e segura',
     });

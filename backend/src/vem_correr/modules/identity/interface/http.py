@@ -38,8 +38,10 @@ from vem_correr.modules.identity.domain.errors import (
     InvalidCredentialsError,
     InvalidEmailError,
     InvalidNameError,
+    InvalidOrganizationNameError,
     InvalidPasswordResetTokenError,
     InvalidVerificationTokenError,
+    LastOwnerError,
     NotAuthenticatedError,
     TooManyLoginAttemptsError,
     TooManyRequestsError,
@@ -77,6 +79,8 @@ _ERROR_CODES: dict[type[IdentityError], tuple[int, str]] = {
     EmailNotVerifiedError: (403, "email_not_verified"),
     TooManyLoginAttemptsError: (429, "too_many_login_attempts"),
     TooManyRequestsError: (429, "too_many_requests"),
+    InvalidOrganizationNameError: (422, "invalid_organization_name"),
+    LastOwnerError: (409, "last_owner"),
 }
 
 
@@ -148,7 +152,7 @@ class LegalDocumentsResponse(BaseModel):
     privacy_policy: str
 
 
-def _error_response(error: IdentityError) -> JSONResponse:
+def error_response(error: IdentityError) -> JSONResponse:
     status_code, code = _ERROR_CODES.get(type(error), (422, "identity_error"))
     response = JSONResponse(status_code=status_code, content={"detail": str(error), "code": code})
     if isinstance(error, TooManyLoginAttemptsError | TooManyRequestsError):
@@ -169,7 +173,7 @@ def _set_session_cookie(response: Response, raw_token: str) -> None:
     )
 
 
-def _client_ip(request: Request) -> str | None:
+def client_ip(request: Request) -> str | None:
     # Atrás de proxy, o uvicorn precisa de --proxy-headers e --forwarded-allow-ips
     # para que este seja o IP real de quem chamou (ver ADR de hospedagem).
     return request.client.host if request.client else None
@@ -181,7 +185,7 @@ def build_identity_router(use_cases: IdentityUseCases) -> APIRouter:
     def throttle(bucket: RateLimitBucket, request: Request) -> None:
         """RNF-03: limite por IP; levanta TooManyRequestsError ao passar do limite."""
         with use_cases.throttle() as throttle_requests:
-            throttle_requests.execute(bucket, _client_ip(request))
+            throttle_requests.execute(bucket, client_ip(request))
 
     @router.get("/legal-documents", response_model=LegalDocumentsResponse)
     def current_legal_documents() -> LegalDocumentsResponse:
@@ -202,7 +206,7 @@ def build_identity_router(use_cases: IdentityUseCases) -> APIRouter:
             with use_cases.register_user() as register_user:
                 register_user.execute(RegisterUserCommand(**body.model_dump()))
         except IdentityError as error:
-            return _error_response(error)
+            return error_response(error)
         return MessageResponse(detail=UNIFORM_MESSAGE)
 
     @router.post("/email-verifications", response_model=MessageResponse)
@@ -211,7 +215,7 @@ def build_identity_router(use_cases: IdentityUseCases) -> APIRouter:
             with use_cases.confirm_email() as confirm_email:
                 confirm_email.execute(body.token)
         except IdentityError as error:
-            return _error_response(error)
+            return error_response(error)
         return MessageResponse(detail="E-mail confirmado. Sua conta está ativa.")
 
     @router.post(
@@ -225,7 +229,7 @@ def build_identity_router(use_cases: IdentityUseCases) -> APIRouter:
         try:
             throttle(RateLimitBucket.ACCOUNT_EMAILS, request)
         except IdentityError as error:
-            return _error_response(error)
+            return error_response(error)
         with use_cases.resend_verification() as resend:
             resend.execute(body.email)
         return MessageResponse(detail=UNIFORM_MESSAGE)
@@ -237,9 +241,9 @@ def build_identity_router(use_cases: IdentityUseCases) -> APIRouter:
         try:
             throttle(RateLimitBucket.LOGIN, request)
             with use_cases.login() as login_use_case:
-                result = login_use_case.execute(body.email, body.password, ip=_client_ip(request))
+                result = login_use_case.execute(body.email, body.password, ip=client_ip(request))
         except IdentityError as error:
-            return _error_response(error)
+            return error_response(error)
         _set_session_cookie(response, result.raw_session_token)
         return LoginResponse(user=UserResponse.from_user(result.user))
 
@@ -263,9 +267,9 @@ def build_identity_router(use_cases: IdentityUseCases) -> APIRouter:
         try:
             throttle(RateLimitBucket.ACCOUNT_EMAILS, request)
         except IdentityError as error:
-            return _error_response(error)
+            return error_response(error)
         with use_cases.request_password_reset() as request_reset:
-            request_reset.execute(body.email, ip=_client_ip(request))
+            request_reset.execute(body.email, ip=client_ip(request))
         return MessageResponse(detail=RESET_LINK_MESSAGE)
 
     @router.post("/password-reset-confirmations", response_model=MessageResponse)
@@ -274,9 +278,9 @@ def build_identity_router(use_cases: IdentityUseCases) -> APIRouter:
     ) -> MessageResponse | JSONResponse:
         try:
             with use_cases.reset_password() as reset:
-                reset.execute(body.token, body.password, ip=_client_ip(request))
+                reset.execute(body.token, body.password, ip=client_ip(request))
         except IdentityError as error:
-            return _error_response(error)
+            return error_response(error)
         return MessageResponse(
             detail=(
                 "Senha alterada. Por segurança, encerramos todas as sessões. "
@@ -294,7 +298,7 @@ def build_identity_router(use_cases: IdentityUseCases) -> APIRouter:
             with use_cases.authenticate() as authenticate:
                 user = authenticate.execute(vc_session)
         except IdentityError as error:
-            return _error_response(error)
+            return error_response(error)
         return UserResponse.from_user(user)
 
     return router
