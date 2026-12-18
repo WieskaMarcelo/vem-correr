@@ -20,7 +20,7 @@ Fase 1 (Fundação), etapa 9: organizações com isolamento no banco (RF-06, RF-
 
 ## Em andamento
 
-- RF-06 e RF-07: criar, listar e trocar a organização ativa, com RLS e papel de banco sem privilégios (ADR-0006 proposta), em revisão por PR.
+- RF-06 e RF-07: criar, listar e trocar a organização ativa, com RLS e papel de banco sem privilégios (ADR-0006 aceita), PR #19.
 
 ## Ainda não iniciado
 

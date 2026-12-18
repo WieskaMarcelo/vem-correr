@@ -7,6 +7,6 @@
 | [0003](0003-autenticacao-e-sessao.md) | Autenticação e sessão | Aceita (2026-12-12) |
 | [0004](0004-persistencia-orm-e-migracoes.md) | Persistência, ORM e migrações | Aceita (2026-12-12) |
 | [0005](0005-ferramentas-do-frontend.md) | Ferramentas do front-end | Aceita (2026-12-18) |
-| [0006](0006-rls-papeis-de-banco-e-contexto-de-tenant.md) | RLS na prática: papéis de banco e contexto do tenant | Proposta (2026-12-18) |
+| [0006](0006-rls-papeis-de-banco-e-contexto-de-tenant.md) | RLS na prática: papéis de banco e contexto do tenant | Aceita (2026-12-18) |
 
 Regras: uma decisão por arquivo, numeração sequencial, status `Proposta`, `Aceita`, `Rejeitada` ou `Substituída por ADR-XXXX`. Uma ADR aceita não é editada no mérito; ela é substituída por outra.

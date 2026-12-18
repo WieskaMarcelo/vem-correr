@@ -1,6 +1,6 @@
 # ADR-0006: RLS na prática: papéis de banco e contexto do tenant
 
-**Status:** Proposta (18/12/2026), aguardando aceite do Marcelo
+**Status:** Aceita (18/12/2026)
 
 **Contexto:** a ADR-0002 decidiu por tabelas compartilhadas com `organization_id` e RLS, e listou dois riscos que precisam virar testes: a aplicação não pode conectar com um usuário que ignora o RLS, e o contexto do tenant não pode vazar entre requisições no pool de conexões. Falta decidir como isso funciona na prática, antes da primeira tabela de organização (RF-06).
 
