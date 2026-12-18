@@ -30,6 +30,12 @@ class InMemoryUserRepository:
             None,
         )
 
+    def get_by_password_reset_token_hash(self, token_hash: str) -> User | None:
+        return next(
+            (u for u in self.users.values() if u.password_reset_token_hash == token_hash),
+            None,
+        )
+
     def add(self, user: User) -> None:
         self.users[user.id] = user
 
@@ -84,9 +90,13 @@ class SentVerificationEmail:
 @dataclass
 class FakeEmailSender:
     sent: list[SentVerificationEmail] = field(default_factory=list)
+    password_resets: list[SentVerificationEmail] = field(default_factory=list)
 
     def send_verification(self, to: EmailAddress, name: str, raw_token: str) -> None:
         self.sent.append(SentVerificationEmail(to=to, name=name, raw_token=raw_token))
+
+    def send_password_reset(self, to: EmailAddress, name: str, raw_token: str) -> None:
+        self.password_resets.append(SentVerificationEmail(to=to, name=name, raw_token=raw_token))
 
 
 class FixedClock:
@@ -123,6 +133,9 @@ class InMemorySessionRepository:
 
     def delete(self, session: Session) -> None:
         self.sessions.pop(session.token_hash, None)
+
+    def delete_all_for_user(self, user_id: UUID) -> None:
+        self.sessions = {k: s for k, s in self.sessions.items() if s.user_id != user_id}
 
 
 class InMemoryLoginAttempts:

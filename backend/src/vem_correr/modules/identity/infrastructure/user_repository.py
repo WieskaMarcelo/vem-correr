@@ -36,6 +36,9 @@ class SqlAlchemyUserRepository:
     def get_by_verification_token_hash(self, token_hash: str) -> User | None:
         return self._get_one(users.c.email_verification_token_hash == token_hash)
 
+    def get_by_password_reset_token_hash(self, token_hash: str) -> User | None:
+        return self._get_one(users.c.password_reset_token_hash == token_hash)
+
     def add(self, user: User) -> None:
         # O savepoint isola a falha: se o e-mail colidir, só este bloco é desfeito
         # e a transação de quem chamou continua utilizável.
@@ -98,6 +101,8 @@ def _to_row(user: User) -> dict[str, Any]:
         "created_at": user.created_at,
         "email_verification_token_hash": user.email_verification_token_hash,
         "email_verification_expires_at": user.email_verification_expires_at,
+        "password_reset_token_hash": user.password_reset_token_hash,
+        "password_reset_expires_at": user.password_reset_expires_at,
     }
 
 
@@ -112,6 +117,8 @@ def _to_user(row: Row[Any], consent_rows: Sequence[Row[Any]]) -> User:
         created_at=row.created_at,
         email_verification_token_hash=row.email_verification_token_hash,
         email_verification_expires_at=row.email_verification_expires_at,
+        password_reset_token_hash=row.password_reset_token_hash,
+        password_reset_expires_at=row.password_reset_expires_at,
         consents=[
             Consent(LegalDocument(c.document), c.version, c.accepted_at) for c in consent_rows
         ],

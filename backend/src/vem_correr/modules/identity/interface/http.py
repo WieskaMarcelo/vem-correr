@@ -1,4 +1,4 @@
-"""Rotas HTTP do módulo de identidade (RF-01).
+"""Rotas HTTP do módulo de identidade (RF-01, RF-02, RF-03).
 
 A interface não conhece banco, e-mail nem hash: recebe os casos de uso prontos de
 uma fábrica (IdentityUseCases), montada fora das camadas, no composition root.
@@ -13,6 +13,10 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from vem_correr.modules.identity.application.confirm_email import ConfirmEmail
+from vem_correr.modules.identity.application.password_reset import (
+    RequestPasswordReset,
+    ResetPassword,
+)
 from vem_correr.modules.identity.application.ports import LegalDocumentCatalog
 from vem_correr.modules.identity.application.register_user import (
     RegisterUser,
@@ -24,11 +28,13 @@ from vem_correr.modules.identity.domain.errors import (
     BreachedPasswordError,
     ConsentRequiredError,
     EmailNotVerifiedError,
+    ExpiredPasswordResetTokenError,
     ExpiredVerificationTokenError,
     IdentityError,
     InvalidCredentialsError,
     InvalidEmailError,
     InvalidNameError,
+    InvalidPasswordResetTokenError,
     InvalidVerificationTokenError,
     NotAuthenticatedError,
     TooManyLoginAttemptsError,
@@ -44,6 +50,12 @@ UNIFORM_MESSAGE = (
     "Se os dados estiverem corretos, enviaremos um link de confirmação para o e-mail informado."
 )
 
+# CA-03: a mesma resposta exista ou não uma conta com o e-mail.
+RESET_LINK_MESSAGE = (
+    "Se existir uma conta com este e-mail, enviaremos um link para criar uma nova senha. "
+    "O link vale por 1 hora."
+)
+
 # Códigos estáveis para o front-end tratar cada erro sem depender do texto.
 _ERROR_CODES: dict[type[IdentityError], tuple[int, str]] = {
     WeakPasswordError: (422, "weak_password"),
@@ -53,6 +65,8 @@ _ERROR_CODES: dict[type[IdentityError], tuple[int, str]] = {
     ConsentRequiredError: (422, "consent_required"),
     InvalidVerificationTokenError: (400, "invalid_verification_token"),
     ExpiredVerificationTokenError: (400, "expired_verification_token"),
+    InvalidPasswordResetTokenError: (400, "invalid_password_reset_token"),
+    ExpiredPasswordResetTokenError: (400, "expired_password_reset_token"),
     InvalidCredentialsError: (401, "invalid_credentials"),
     NotAuthenticatedError: (401, "not_authenticated"),
     EmailNotVerifiedError: (403, "email_not_verified"),
@@ -68,6 +82,8 @@ class IdentityUseCases(Protocol):
     def login(self) -> AbstractContextManager[Login]: ...
     def authenticate(self) -> AbstractContextManager[Authenticate]: ...
     def logout(self) -> AbstractContextManager[Logout]: ...
+    def request_password_reset(self) -> AbstractContextManager[RequestPasswordReset]: ...
+    def reset_password(self) -> AbstractContextManager[ResetPassword]: ...
 
 
 # Limites de tamanho no corpo protegem o servidor de payloads gigantes;
@@ -90,6 +106,15 @@ class VerificationResendRequest(BaseModel):
 
 class LoginRequest(BaseModel):
     email: str = Field(max_length=1000)
+    password: str = Field(max_length=1000)
+
+
+class PasswordResetRequest(BaseModel):
+    email: str = Field(max_length=1000)
+
+
+class PasswordResetConfirmation(BaseModel):
+    token: str = Field(max_length=512)
     password: str = Field(max_length=1000)
 
 
@@ -198,6 +223,30 @@ def build_identity_router(use_cases: IdentityUseCases) -> APIRouter:
             with use_cases.logout() as logout_use_case:
                 logout_use_case.execute(vc_session)
         response.delete_cookie(SESSION_COOKIE, path="/", secure=True, httponly=True)
+
+    @router.post(
+        "/password-resets",
+        status_code=status.HTTP_202_ACCEPTED,
+        response_model=MessageResponse,
+    )
+    def request_password_reset(body: PasswordResetRequest) -> MessageResponse:
+        with use_cases.request_password_reset() as request_reset:
+            request_reset.execute(body.email)
+        return MessageResponse(detail=RESET_LINK_MESSAGE)
+
+    @router.post("/password-reset-confirmations", response_model=MessageResponse)
+    def reset_password(body: PasswordResetConfirmation) -> MessageResponse | JSONResponse:
+        try:
+            with use_cases.reset_password() as reset:
+                reset.execute(body.token, body.password)
+        except IdentityError as error:
+            return _error_response(error)
+        return MessageResponse(
+            detail=(
+                "Senha alterada. Por segurança, encerramos todas as sessões. "
+                "Entre com a nova senha."
+            )
+        )
 
     @router.get("/me", response_model=UserResponse)
     def me(

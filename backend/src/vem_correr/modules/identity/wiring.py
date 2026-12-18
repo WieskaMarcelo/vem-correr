@@ -12,6 +12,10 @@ from datetime import datetime
 from sqlalchemy import Engine
 
 from vem_correr.modules.identity.application.confirm_email import ConfirmEmail
+from vem_correr.modules.identity.application.password_reset import (
+    RequestPasswordReset,
+    ResetPassword,
+)
 from vem_correr.modules.identity.application.ports import (
     BreachedPasswordChecker,
     Clock,
@@ -140,3 +144,26 @@ class SqlIdentityUseCases:
     def logout(self) -> Iterator[Logout]:
         with self._engine.begin() as conn:
             yield Logout(sessions=SqlAlchemySessionRepository(conn), tokens=self._tokens)
+
+    @contextmanager
+    def request_password_reset(self) -> Iterator[RequestPasswordReset]:
+        with self._engine.begin() as conn:
+            yield RequestPasswordReset(
+                users=SqlAlchemyUserRepository(conn),
+                tokens=self._tokens,
+                email_sender=self._email,
+                clock=self._clock,
+            )
+
+    @contextmanager
+    def reset_password(self) -> Iterator[ResetPassword]:
+        with self._engine.begin() as conn:
+            yield ResetPassword(
+                users=SqlAlchemyUserRepository(conn),
+                sessions=SqlAlchemySessionRepository(conn),
+                attempts=self._attempts,
+                password_hasher=self._hasher,
+                breached_passwords=self._breached,
+                tokens=self._tokens,
+                clock=self._clock,
+            )

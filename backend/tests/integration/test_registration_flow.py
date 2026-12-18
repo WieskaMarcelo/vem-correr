@@ -5,6 +5,7 @@ e depois de cada teste.
 """
 
 import json
+import logging
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -199,3 +200,35 @@ def test_ca06_falhas_sao_gravadas_mesmo_com_a_transacao_do_login_desfeita(
     with engine.connect() as conn:
         falhas = conn.execute(text("select count(*) from identity.login_failures")).scalar_one()
     assert falhas == 5
+
+
+def test_rf03_recuperacao_de_senha_ponta_a_ponta(
+    client: TestClient, outbox: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    _cadastrar(client)
+    _confirmar(client, outbox)
+    assert _login(client) == 200
+    for arquivo in outbox.glob("*.json"):
+        arquivo.unlink()
+
+    with caplog.at_level(logging.DEBUG):
+        pedido = client.post("/v1/identity/password-resets", json={"email": "ana@exemplo.com"})
+    assert pedido.status_code == 202
+    mensagem = json.loads(next(outbox.glob("*.json")).read_text(encoding="utf-8"))
+    token = mensagem["token"]
+    assert f"/redefinir-senha?token={token}" in mensagem["body"]
+    assert token not in caplog.text  # RNF-05
+
+    nova = "outra frase longa para correr"
+    troca = client.post(
+        "/v1/identity/password-reset-confirmations", json={"token": token, "password": nova}
+    )
+
+    assert troca.status_code == 200
+    assert client.get("/v1/identity/me").status_code == 401  # CA-05: sessão encerrada
+    assert _login(client) == 401
+    assert _login(client, nova) == 200
+    reuso = client.post(
+        "/v1/identity/password-reset-confirmations", json={"token": token, "password": nova}
+    )
+    assert reuso.status_code == 400  # CA-04

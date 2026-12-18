@@ -4,7 +4,7 @@
 
 ## Fase atual
 
-Fase 1 (Fundação), etapa 6: primeiro site navegável (front-end ligado ao RF-01 e ao RF-02).
+Fase 1 (Fundação), etapa 7: RF-03 (recuperação de senha) com telas.
 
 ## Pronto
 
@@ -14,10 +14,11 @@ Fase 1 (Fundação), etapa 6: primeiro site navegável (front-end ligado ao RF-0
 - RF-01 completo: domínio, persistência e rotas HTTP (PRs #3, #4 e #6).
 - RF-02 completo: login e logout com sessão no servidor e bloqueio progressivo (PR #7). Falta a auditoria do CA-06 (RF-15).
 - Proteção da `main` por ruleset (PR e CI obrigatórios).
+- Site em React com TypeScript (PR #8, ADR-0005 aceita): início, cadastro, confirmação de e-mail, login e área da conta.
 
 ## Em andamento
 
-- Front-end React com TypeScript (etapa 6): início, cadastro, confirmação de e-mail, login e área da conta. ADR-0005 aceita em 2026-12-18.
+- RF-03 recuperação de senha, backend e telas, em revisão por PR.
 
 ## Ainda não iniciado
 

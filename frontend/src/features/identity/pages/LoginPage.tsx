@@ -109,6 +109,7 @@ export function LoginPage() {
         <button type="submit" className="button button-primary" disabled={submitting}>
           {submitting ? 'Entrando…' : 'Entrar'}
         </button>
+        <Link to="/esqueci-senha">Esqueci minha senha</Link>
       </form>
       {notVerified ? (
         <section aria-labelledby="reenviar-titulo" className="subsection">

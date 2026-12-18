@@ -1,8 +1,10 @@
 import type { RouteObject } from 'react-router';
 import { AccountPage } from '../features/identity/pages/AccountPage';
 import { ConfirmEmailPage } from '../features/identity/pages/ConfirmEmailPage';
+import { ForgotPasswordPage } from '../features/identity/pages/ForgotPasswordPage';
 import { LoginPage } from '../features/identity/pages/LoginPage';
 import { RegisterPage } from '../features/identity/pages/RegisterPage';
+import { ResetPasswordPage } from '../features/identity/pages/ResetPasswordPage';
 import { HomePage } from '../pages/HomePage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { Layout } from './Layout';
@@ -18,6 +20,9 @@ export const routes: RouteObject[] = [
       { path: 'cadastro', element: <RegisterPage /> },
       { path: 'confirmar-email', element: <ConfirmEmailPage /> },
       { path: 'entrar', element: <LoginPage /> },
+      { path: 'esqueci-senha', element: <ForgotPasswordPage /> },
+      // Destino do link de redefinição enviado por e-mail (RF-03).
+      { path: 'redefinir-senha', element: <ResetPasswordPage /> },
       {
         path: 'conta',
         element: (

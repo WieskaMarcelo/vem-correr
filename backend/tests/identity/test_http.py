@@ -19,6 +19,10 @@ from tests.identity.fakes import (
 )
 from tests.identity.test_register_user import SENHA_BOA, SENHA_VAZADA, Ambiente
 from vem_correr.modules.identity.application.confirm_email import ConfirmEmail
+from vem_correr.modules.identity.application.password_reset import (
+    RequestPasswordReset,
+    ResetPassword,
+)
 from vem_correr.modules.identity.application.register_user import RegisterUser
 from vem_correr.modules.identity.application.resend_verification import ResendVerification
 from vem_correr.modules.identity.application.sessions import Authenticate, Login, Logout
@@ -79,6 +83,27 @@ class FakeUseCases:
     @contextmanager
     def logout(self) -> Iterator[Logout]:
         yield Logout(sessions=self.sessions, tokens=self.amb.tokens)
+
+    @contextmanager
+    def request_password_reset(self) -> Iterator[RequestPasswordReset]:
+        yield RequestPasswordReset(
+            users=self.amb.users,
+            tokens=self.amb.tokens,
+            email_sender=self.amb.email,
+            clock=self.clock,
+        )
+
+    @contextmanager
+    def reset_password(self) -> Iterator[ResetPassword]:
+        yield ResetPassword(
+            users=self.amb.users,
+            sessions=self.sessions,
+            attempts=self.attempts,
+            password_hasher=self.amb.hasher,
+            breached_passwords=self.amb.breached,
+            tokens=self.amb.tokens,
+            clock=self.clock,
+        )
 
 
 @pytest.fixture

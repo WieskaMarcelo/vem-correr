@@ -1,6 +1,7 @@
 """Sessões e tentativas de login em PostgreSQL (RF-02, RNF-02, RNF-03)."""
 
 from datetime import datetime
+from uuid import UUID
 
 from sqlalchemy import Connection, delete, insert, select, update
 
@@ -46,6 +47,9 @@ class SqlAlchemySessionRepository:
 
     def delete(self, session: Session) -> None:
         self._conn.execute(delete(sessions).where(sessions.c.id == session.id))
+
+    def delete_all_for_user(self, user_id: UUID) -> None:
+        self._conn.execute(delete(sessions).where(sessions.c.user_id == user_id))
 
 
 class SqlAlchemyLoginAttempts:
