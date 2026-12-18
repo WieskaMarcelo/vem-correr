@@ -162,13 +162,16 @@ def test_reenvio_gera_novo_link_que_ativa_a_conta(
 
 
 def _confirmar(client: TestClient, outbox: Path, email: str = "ana@exemplo.com") -> None:
-    token = _ultimo_token(outbox, email)
+    token = _ultimo_token(outbox, email, assunto="Confirme seu e-mail")
     client.post("/v1/identity/email-verifications", json={"token": token})
 
 
-def _ultimo_token(outbox: Path, email: str) -> str:
-    mensagens = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(outbox.glob("*.json"))]
-    return str([m for m in mensagens if m["to"] == email][-1]["token"])
+def _ultimo_token(outbox: Path, email: str, *, assunto: str) -> str:
+    """Token do e-mail mais recente com esse assunto. Filtrar pelo assunto evita pegar o
+    link errado quando dois e-mails são gravados no mesmo segundo."""
+    mensagens = [json.loads(p.read_text(encoding="utf-8")) for p in outbox.glob("*.json")]
+    escolhidas = [m for m in mensagens if m["to"] == email and m["subject"].startswith(assunto)]
+    return str(max(escolhidas, key=lambda m: m["created_at"])["token"])
 
 
 def _login(client: TestClient, senha: str = SENHA, email: str = "ana@exemplo.com") -> int:
@@ -321,7 +324,7 @@ def test_rf08_convite_ponta_a_ponta_com_rls(
         "/v1/identity/invitations", json={"email": "bia@exemplo.com", "role": "coach"}
     )
     assert convite.status_code == 201
-    token_convite = _ultimo_token(outbox, "bia@exemplo.com")
+    token_convite = _ultimo_token(outbox, "bia@exemplo.com", assunto="Convite para")
     assert client.get("/v1/identity/invitations").json()["invitations"] == [convite.json()]
     client.delete("/v1/identity/sessions/current")
 
