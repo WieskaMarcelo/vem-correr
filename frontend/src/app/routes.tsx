@@ -5,6 +5,8 @@ import { ForgotPasswordPage } from '../features/identity/pages/ForgotPasswordPag
 import { LoginPage } from '../features/identity/pages/LoginPage';
 import { RegisterPage } from '../features/identity/pages/RegisterPage';
 import { ResetPasswordPage } from '../features/identity/pages/ResetPasswordPage';
+import { AcceptInvitationPage } from '../features/organizations/AcceptInvitationPage';
+import { InvitationsPage } from '../features/organizations/InvitationsPage';
 import { OrganizationsPage } from '../features/organizations/OrganizationsPage';
 import { HomePage } from '../pages/HomePage';
 import { NotFoundPage } from '../pages/NotFoundPage';
@@ -40,6 +42,16 @@ export const routes: RouteObject[] = [
           </RequireSession>
         ),
       },
+      {
+        path: 'convites',
+        element: (
+          <RequireSession>
+            <InvitationsPage />
+          </RequireSession>
+        ),
+      },
+      // Destino do link do convite enviado por e-mail (RF-08). Trata a falta de sessão.
+      { path: 'convite', element: <AcceptInvitationPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

@@ -34,6 +34,28 @@ function asOrganization(payload: unknown): Organization {
   return { id, name, role: role as Role };
 }
 
+export interface Invitation {
+  id: string;
+  email: string;
+  role: Role;
+  expiresAt: string;
+}
+
+function asInvitation(payload: unknown): Invitation {
+  if (typeof payload !== 'object' || payload === null) unexpected();
+  const { id, email, role, expires_at } = payload as Record<string, unknown>;
+  if (
+    typeof id !== 'string' ||
+    typeof email !== 'string' ||
+    typeof role !== 'string' ||
+    typeof expires_at !== 'string' ||
+    !ROLES.includes(role)
+  ) {
+    unexpected();
+  }
+  return { id, email, role: role as Role, expiresAt: expires_at };
+}
+
 export const organizationsApi = {
   async listMine(): Promise<MyOrganizations> {
     const payload = await apiRequest('GET', `${BASE}/organizations`);
@@ -53,6 +75,26 @@ export const organizationsApi = {
     return asOrganization(await apiRequest('POST', `${BASE}/organizations`, { name }));
   },
 
+  async listInvitations(): Promise<Invitation[]> {
+    const payload = await apiRequest('GET', `${BASE}/invitations`);
+    if (typeof payload !== 'object' || payload === null) unexpected();
+    const { invitations } = payload as Record<string, unknown>;
+    if (!Array.isArray(invitations)) unexpected();
+    return invitations.map(asInvitation);
+  },
+
+  async invite(email: string, role: Role): Promise<Invitation> {
+    return asInvitation(await apiRequest('POST', `${BASE}/invitations`, { email, role }));
+  },
+
+  async cancelInvitation(id: string): Promise<void> {
+    await apiRequest('DELETE', `${BASE}/invitations/${encodeURIComponent(id)}`);
+  },
+
+  async acceptInvitation(token: string): Promise<Organization> {
+    return asOrganization(await apiRequest('POST', `${BASE}/invitation-acceptances`, { token }));
+  },
+
   async switchActive(organizationId: string): Promise<Organization> {
     return asOrganization(
       await apiRequest('PUT', `${BASE}/sessions/current/active-organization`, {
@@ -68,3 +110,10 @@ export const ROLE_LABELS: Record<Role, string> = {
   coach: 'Treinador(a)',
   athlete: 'Atleta',
 };
+
+/** Papéis que cada papel pode convidar (RF-10). Espelha a regra do backend. */
+export function invitableRoles(role: Role): Role[] {
+  if (role === 'owner') return ['athlete', 'coach', 'owner'];
+  if (role === 'coach') return ['athlete'];
+  return [];
+}
