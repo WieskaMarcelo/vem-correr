@@ -1,6 +1,6 @@
 # ADR-0005: Ferramentas do front-end
 
-**Status:** Proposta (17/12/2026), aguardando aceite do Marcelo
+**Status:** Aceita (18/12/2026)
 
 **Contexto:** a ADR-0001 escolheu React com TypeScript para o front-end, mas deixou em aberto as ferramentas. A primeira entrega é um site com cadastro, confirmação de e-mail, login e área da conta (RF-01, RF-02), que precisa cumprir WCAG 2.1 AA (RNF-12), ter testes no CI e falar com a API usando o cookie de sessão HttpOnly (ADR-0003).
 

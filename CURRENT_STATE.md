@@ -17,7 +17,7 @@ Fase 1 (Fundação), etapa 6: primeiro site navegável (front-end ligado ao RF-0
 
 ## Em andamento
 
-- Front-end React com TypeScript (etapa 6): início, cadastro, confirmação de e-mail, login e área da conta. ADR-0005 proposta.
+- Front-end React com TypeScript (etapa 6): início, cadastro, confirmação de e-mail, login e área da conta. ADR-0005 aceita em 2026-12-18.
 
 ## Ainda não iniciado
 
