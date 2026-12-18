@@ -8,6 +8,18 @@ updates:
     directory: "/frontend"
     schedule:
       interval: "weekly"
+    # ADR-0005: estas versões ainda não funcionam com o lint (typescript-eslint e
+    # jsx-a11y). Rever quando os plugins anunciarem suporte.
+    ignore:
+      - dependency-name: "typescript"
+        versions: [">=6.1"]
+      - dependency-name: "eslint"
+        versions: [">=10"]
+      - dependency-name: "@eslint/js"
+        versions: [">=10"]
+      # Os tipos acompanham a versão do Node usada no projeto e no CI (22).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
