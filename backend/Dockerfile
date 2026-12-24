@@ -1,4 +1,4 @@
-# Imagem da API para staging no Fly.io (ADR-0009).
+# Imagem da API para staging no Render (ADR-0010).
 # Duas etapas: a primeira instala as dependências travadas no uv.lock; a final leva só
 # o ambiente pronto e o código, roda sem root e não contém segredos (RNF-06).
 
@@ -21,5 +21,8 @@ COPY migrations ./migrations
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 USER app
 EXPOSE 8000
+# O plano grátis do Render não tem comando de pré-deploy: as migrações rodam ao iniciar,
+# antes da API. Se falharem, a API não sobe. Uma instância só, então não há corrida.
 # Sem --proxy-headers: o IP real chega pelo proxy confiável do Cloudflare (proxy.py).
-CMD ["uvicorn", "vem_correr.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+# PORT vem do Render; 8000 em uso local.
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn vem_correr.app:create_app --factory --host 0.0.0.0 --port ${PORT:-8000}"]
