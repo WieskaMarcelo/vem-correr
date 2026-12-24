@@ -30,12 +30,16 @@ class Settings:
     app_base_url: str
     terms_version: str
     privacy_version: str
+    # Só com EMAIL_BACKEND=resend (ADR-0008).
+    resend_api_key: str | None = None
+    email_from: str | None = None
 
     @classmethod
     def from_env(cls) -> "Settings":
         email_backend = _required("EMAIL_BACKEND")
-        if email_backend != "file":
-            raise RuntimeError("EMAIL_BACKEND aceita apenas 'file' por enquanto.")
+        if email_backend not in ("file", "resend"):
+            raise RuntimeError("EMAIL_BACKEND aceita 'file' ou 'resend'.")
+        resend = email_backend == "resend"
         return cls(
             database_url=database_url(),
             email_backend=email_backend,
@@ -43,4 +47,6 @@ class Settings:
             app_base_url=_required("APP_BASE_URL"),
             terms_version=_required("LEGAL_TERMS_VERSION"),
             privacy_version=_required("LEGAL_PRIVACY_VERSION"),
+            resend_api_key=_required("RESEND_API_KEY") if resend else None,
+            email_from=_required("EMAIL_FROM") if resend else None,
         )
