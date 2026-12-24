@@ -56,7 +56,51 @@ function asInvitation(payload: unknown): Invitation {
   return { id, email, role: role as Role, expiresAt: expires_at };
 }
 
+export interface Member {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+}
+
+function asMember(payload: unknown): Member {
+  if (typeof payload !== 'object' || payload === null) unexpected();
+  const { id, name, email, role } = payload as Record<string, unknown>;
+  if (
+    typeof id !== 'string' ||
+    typeof name !== 'string' ||
+    typeof email !== 'string' ||
+    typeof role !== 'string' ||
+    !ROLES.includes(role)
+  ) {
+    unexpected();
+  }
+  return { id, name, email, role: role as Role };
+}
+
 export const organizationsApi = {
+  async listMembers(): Promise<Member[]> {
+    const payload = await apiRequest('GET', `${BASE}/members`);
+    if (typeof payload !== 'object' || payload === null) unexpected();
+    const { members } = payload as Record<string, unknown>;
+    if (!Array.isArray(members)) unexpected();
+    return members.map(asMember);
+  },
+
+  async changeRole(id: string, role: Role): Promise<Member> {
+    return asMember(
+      await apiRequest('PATCH', `${BASE}/members/${encodeURIComponent(id)}`, { role }),
+    );
+  },
+
+  async removeMember(id: string): Promise<void> {
+    await apiRequest('DELETE', `${BASE}/members/${encodeURIComponent(id)}`);
+  },
+
+  async leaveActive(): Promise<void> {
+    await apiRequest('DELETE', `${BASE}/members/me`);
+  },
+
   async listMine(): Promise<MyOrganizations> {
     const payload = await apiRequest('GET', `${BASE}/organizations`);
     if (typeof payload !== 'object' || payload === null) unexpected();

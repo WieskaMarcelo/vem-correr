@@ -553,3 +553,27 @@ a:hover {
   justify-items: end;
   gap: 0.4rem;
 }
+
+.member-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.member-actions select {
+  font: inherit;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #8a9592;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-error);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

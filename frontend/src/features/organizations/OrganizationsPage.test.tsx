@@ -155,4 +155,42 @@ describe('Minhas organizações', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/Não foi possível falar/);
   });
+
+  it('sair da organização pede confirmação', async () => {
+    const api = setup({
+      [LIST]: withList(
+        { organizations: [PACE], active_organization_id: 'o-1' },
+        { organizations: [], active_organization_id: null },
+      ),
+      'DELETE /v1/identity/members/me': { status: 204 },
+    });
+    renderRoute('/organizacoes');
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Sair de Pace Certo' }));
+    expect(api.calls.some((c) => c.method === 'DELETE')).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Confirmar saída de Pace Certo' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Você saiu de Pace Certo.');
+    expect(screen.getByText(/ainda não faz parte/)).toBeInTheDocument();
+  });
+
+  it('mostra quando o único responsável tenta sair (CA-08)', async () => {
+    setup({
+      [LIST]: withList({ organizations: [PACE], active_organization_id: 'o-1' }),
+      'DELETE /v1/identity/members/me': {
+        status: 409,
+        body: {
+          detail: 'A organização precisa de pelo menos uma pessoa responsável.',
+          code: 'last_owner',
+        },
+      },
+    });
+    renderRoute('/organizacoes');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Sair de Pace Certo' }));
+    await user.click(screen.getByRole('button', { name: 'Confirmar saída de Pace Certo' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('pelo menos uma pessoa');
+  });
 });

@@ -152,6 +152,21 @@ class ExpiredInvitationError(IdentityError):
         super().__init__("Este convite venceu. Peça um novo convite a quem convidou você.")
 
 
+class LastOwnerError(IdentityError):
+    """CA-08: toda organização tem sempre pelo menos um Owner (RF-06)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "A organização precisa de pelo menos uma pessoa responsável. "
+            "Torne outra pessoa responsável antes."
+        )
+
+
+class MemberNotFoundError(IdentityError):
+    def __init__(self) -> None:
+        super().__init__("Pessoa não encontrada nesta organização.")
+
+
 def _describe_wait(seconds: int) -> str:
     if seconds < 60:
         return "1 segundo" if seconds == 1 else f"{seconds} segundos"
