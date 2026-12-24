@@ -337,8 +337,10 @@ def _set_session_cookie(response: Response, raw_token: str) -> None:
 
 
 def _client_ip(request: Request) -> str | None:
-    # Atrás de proxy, o uvicorn precisa de --proxy-headers e --forwarded-allow-ips
-    # para que este seja o IP real de quem chamou (ver ADR de hospedagem).
+    # Atrás da borda do Cloudflare, o IP real vem do proxy confiável (ADR-0009).
+    forwarded = getattr(request.state, "client_ip", None)
+    if isinstance(forwarded, str):
+        return forwarded
     return request.client.host if request.client else None
 
 

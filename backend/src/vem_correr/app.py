@@ -19,6 +19,7 @@ from vem_correr.modules.identity.infrastructure.system import (
 )
 from vem_correr.modules.identity.interface.http import build_identity_router
 from vem_correr.modules.identity.wiring import SqlIdentityUseCases
+from vem_correr.proxy import TrustedProxyMiddleware
 from vem_correr.settings import Settings
 
 
@@ -59,4 +60,14 @@ def create_app(
         clock=SystemClock(),
     )
     app.include_router(build_identity_router(identity))
+
+    @app.get("/health", include_in_schema=False)
+    def health() -> dict[str, str]:
+        """Checagem do Fly.io: a aplicação subiu e passou pelo assert_unprivileged."""
+        return {"status": "ok"}
+
+    if settings.proxy_secret:
+        if len(settings.proxy_secret) < 32:
+            raise RuntimeError("PROXY_SECRET precisa ter pelo menos 32 caracteres.")
+        app.add_middleware(TrustedProxyMiddleware, secret=settings.proxy_secret)
     return app
