@@ -8,10 +8,11 @@ from sqlalchemy import Engine
 
 from vem_correr import __version__
 from vem_correr.db import assert_unprivileged, create_app_engine
-from vem_correr.modules.identity.application.ports import BreachedPasswordChecker
+from vem_correr.modules.identity.application.ports import BreachedPasswordChecker, EmailSender
 from vem_correr.modules.identity.domain.value_objects import LegalDocument
 from vem_correr.modules.identity.infrastructure.email import FileOutboxEmailSender
 from vem_correr.modules.identity.infrastructure.pwned_passwords import PwnedPasswordsChecker
+from vem_correr.modules.identity.infrastructure.resend_email import ResendEmailSender
 from vem_correr.modules.identity.infrastructure.system import (
     StaticLegalDocumentCatalog,
     SystemClock,
@@ -19,6 +20,19 @@ from vem_correr.modules.identity.infrastructure.system import (
 from vem_correr.modules.identity.interface.http import build_identity_router
 from vem_correr.modules.identity.wiring import SqlIdentityUseCases
 from vem_correr.settings import Settings
+
+
+def build_email_sender(settings: Settings) -> EmailSender:
+    """Arquivo local em desenvolvimento; Resend em staging e produção (ADR-0008)."""
+    if settings.email_backend == "resend":
+        if not (settings.resend_api_key and settings.email_from):
+            raise RuntimeError("EMAIL_BACKEND=resend exige RESEND_API_KEY e EMAIL_FROM.")
+        return ResendEmailSender(
+            api_key=settings.resend_api_key,
+            sender=settings.email_from,
+            app_base_url=settings.app_base_url,
+        )
+    return FileOutboxEmailSender(settings.dev_outbox_dir, settings.app_base_url)
 
 
 def create_app(
@@ -34,7 +48,7 @@ def create_app(
     app = FastAPI(title="Vem Correr API", version=__version__)
     identity = SqlIdentityUseCases(
         engine=engine,
-        email_sender=FileOutboxEmailSender(settings.dev_outbox_dir, settings.app_base_url),
+        email_sender=build_email_sender(settings),
         breached_passwords=breached_passwords or PwnedPasswordsChecker(),
         legal_documents=StaticLegalDocumentCatalog(
             {

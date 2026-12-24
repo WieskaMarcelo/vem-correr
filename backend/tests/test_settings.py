@@ -40,3 +40,29 @@ def test_backend_de_email_desconhecido_e_recusado(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setenv("EMAIL_BACKEND", "smtp")
     with pytest.raises(RuntimeError, match="EMAIL_BACKEND"):
         Settings.from_env()
+
+
+def test_resend_exige_chave_e_remetente(monkeypatch: pytest.MonkeyPatch) -> None:
+    _env_completo(monkeypatch)
+    monkeypatch.setenv("EMAIL_BACKEND", "resend")
+    monkeypatch.delenv("RESEND_API_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="RESEND_API_KEY"):
+        Settings.from_env()
+
+    monkeypatch.setenv("RESEND_API_KEY", "re_teste")
+    monkeypatch.delenv("EMAIL_FROM", raising=False)
+    with pytest.raises(RuntimeError, match="EMAIL_FROM"):
+        Settings.from_env()
+
+    monkeypatch.setenv("EMAIL_FROM", "Vem Correr <nao-responda@exemplo.com>")
+    settings = Settings.from_env()
+    assert (settings.resend_api_key, settings.email_from) == (
+        "re_teste",
+        "Vem Correr <nao-responda@exemplo.com>",
+    )
+
+
+def test_arquivo_nao_le_chave_do_resend(monkeypatch: pytest.MonkeyPatch) -> None:
+    _env_completo(monkeypatch)
+    monkeypatch.setenv("RESEND_API_KEY", "re_teste")
+    assert Settings.from_env().resend_api_key is None

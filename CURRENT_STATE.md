@@ -4,12 +4,12 @@
 
 ## Fase atual
 
-Fase 1 (Fundação), etapa 12: log de auditoria da organização para o Owner (RF-15, RF-10).
+Fase 1 (Fundação), etapa 13: envio real de e-mail pelo Resend (ADR-0008).
 
 ## Pronto
 
 - Especificação da Fase 0 aprovada e convertida para `docs/`.
-- ADR-0001 a ADR-0007 aceitas.
+- ADR-0001 a ADR-0008 aceitas.
 - Esqueleto do backend e pipeline de CI com quality gates (PR #1).
 - RF-01 completo: domínio, persistência e rotas HTTP (PRs #3, #4 e #6).
 - RF-02 completo: login e logout com sessão no servidor e bloqueio progressivo (PR #7).
@@ -21,11 +21,11 @@ Fase 1 (Fundação), etapa 12: log de auditoria da organização para o Owner (R
 - RF-08 convites por e-mail com telas (PR #20).
 - RF-17 Entrar com Google registrado, ADR-0007 aceita (PR #21); implementação depois do e-mail real.
 - RF-09 e RF-10: membros, mudança de papel, remoção e saída com tela (PR #22).
-- Auditoria de organização, convites, papéis e desligamentos (RF-15), gravada desde os PRs #19, #20 e #22.
+- Auditoria de organização, convites, papéis e desligamentos (RF-15), gravada desde os PRs #19, #20 e #22, e tela de auditoria para o Owner com RLS na leitura (PR #24).
 
 ## Em andamento
 
-- RF-15: tela de auditoria para o Owner, com RLS na leitura, em revisão por PR.
+- Envio real de e-mail pelo Resend (ADR-0008), em revisão por PR. Depois do merge, falta a conta e o domínio (ação do Marcelo).
 
 ## Ainda não iniciado
 
@@ -37,7 +37,8 @@ Fase 1 (Fundação), etapa 12: log de auditoria da organização para o Owner (R
 - RF-04, RF-05, RF-12 a RF-14 e RF-16 do módulo A. A auditoria de exportação, exclusão e administração entra com o RF-13, RF-14 e RF-16.
 - Auditoria: registrar o alvo das ações (quem foi removido ou convidado) e paginação além dos 100 eventos mais recentes.
 - ADR de hospedagem e provedor de nuvem (prevista na ADR-0001).
-- Escolha do provedor de envio de e-mail (o e-mail é gravado em arquivo em desenvolvimento).
+- Conta no Resend e domínio verificado (ação do Marcelo), para ligar o envio real em staging.
+- Mencionar o Resend (dados nos EUA) na Política de Privacidade.
 
 ## Bloqueios e pendências
 
@@ -45,4 +46,4 @@ Fase 1 (Fundação), etapa 12: log de auditoria da organização para o Owner (R
 
 ## Último relatório
 
-[`docs/reports/2026-12-24-fase-1-etapa-12.md`](docs/reports/2026-12-24-fase-1-etapa-12.md)
+[`docs/reports/2026-12-24-fase-1-etapa-13.md`](docs/reports/2026-12-24-fase-1-etapa-13.md)
