@@ -1,0 +1,26 @@
+# Blueprint do staging no Render, plano grátis (ADR-0010).
+# Segredos não ficam aqui: os marcados com sync: false são preenchidos no painel (RNF-06).
+services:
+  - type: web
+    name: vem-correr-staging-api
+    runtime: docker
+    plan: free
+    # Mesma região do banco no Neon (AWS us-east-1) para cada consulta não cruzar o continente.
+    region: virginia
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: PROXY_SECRET
+        sync: false
+      - key: APP_BASE_URL
+        sync: false
+      - key: EMAIL_BACKEND
+        value: file
+      - key: LEGAL_TERMS_VERSION
+        value: rascunho-2026-12-12
+      - key: LEGAL_PRIVACY_VERSION
+        value: rascunho-2026-12-12

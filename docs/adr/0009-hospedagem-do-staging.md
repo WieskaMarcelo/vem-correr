@@ -1,6 +1,6 @@
 # ADR-0009: Hospedagem do staging
 
-**Status:** Aceita (24/12/2026). Escolha do Marcelo entre Cloudflare + Fly.io + Neon, Render e AWS em São Paulo.
+**Status:** Substituída em parte pela [ADR-0010](0010-staging-gratuito.md) (API no Render grátis, regiões nos EUA). O resto continua valendo. Aceita em 24/12/2026.
 
 **Contexto:** a ADR-0001 previu uma ADR de hospedagem. O staging é uma cópia do sistema na internet, com dados de teste, para validar com treinadores antes de clientes reais (pendência da Fase 0). Ele precisa de três partes: o site em React, a API em Python e um PostgreSQL 16 que permita o papel sem privilégios da ADR-0006.
 
