@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from vem_correr.modules.identity.domain.audit import AuditEvent
+from vem_correr.modules.identity.domain.audit import AuditEntry, AuditEvent
 from vem_correr.modules.identity.domain.invitation import Invitation
 from vem_correr.modules.identity.domain.organization import (
     Member,
@@ -84,6 +84,12 @@ class AuditLog(Protocol):
     """Registro só de inclusão: eventos nunca são alterados nem apagados pela aplicação."""
 
     def record(self, event: AuditEvent) -> None: ...
+
+
+class AuditTrail(Protocol):
+    """Leitura do log de auditoria de uma organização, do mais recente ao mais antigo."""
+
+    def recent(self, organization_id: UUID, *, limit: int) -> list[AuditEntry]: ...
 
 
 class RequestLog(Protocol):

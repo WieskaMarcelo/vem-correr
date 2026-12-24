@@ -78,7 +78,37 @@ function asMember(payload: unknown): Member {
   return { id, name, email, role: role as Role };
 }
 
+export interface AuditEvent {
+  id: string;
+  action: string;
+  occurredAt: string;
+  actorName: string | null;
+}
+
+function asAuditEvent(payload: unknown): AuditEvent {
+  if (typeof payload !== 'object' || payload === null) unexpected();
+  const { id, action, occurred_at, actor_name } = payload as Record<string, unknown>;
+  if (
+    typeof id !== 'string' ||
+    typeof action !== 'string' ||
+    typeof occurred_at !== 'string' ||
+    (actor_name !== null && typeof actor_name !== 'string')
+  ) {
+    unexpected();
+  }
+  return { id, action, occurredAt: occurred_at, actorName: actor_name };
+}
+
 export const organizationsApi = {
+  /** Log de auditoria da organização em uso, mais recente primeiro (RF-15; só Owner). */
+  async listAuditEvents(): Promise<AuditEvent[]> {
+    const payload = await apiRequest('GET', `${BASE}/audit-events`);
+    if (typeof payload !== 'object' || payload === null) unexpected();
+    const { events } = payload as Record<string, unknown>;
+    if (!Array.isArray(events)) unexpected();
+    return events.map(asAuditEvent);
+  },
+
   async listMembers(): Promise<Member[]> {
     const payload = await apiRequest('GET', `${BASE}/members`);
     if (typeof payload !== 'object' || payload === null) unexpected();

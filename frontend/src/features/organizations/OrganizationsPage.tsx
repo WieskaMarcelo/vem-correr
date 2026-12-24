@@ -158,6 +158,7 @@ export function OrganizationsPage() {
                         <Link to="/membros">Ver membros</Link>
                       </>
                     ) : null}
+                    {org.role === 'owner' ? <Link to="/auditoria">Ver auditoria</Link> : null}
                     <button
                       type="button"
                       className="link-button"

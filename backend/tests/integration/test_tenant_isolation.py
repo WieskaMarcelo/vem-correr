@@ -16,6 +16,7 @@ from sqlalchemy.exc import DBAPIError, ProgrammingError
 
 from tests.integration.test_user_repository import _usuario
 from vem_correr.db import assert_unprivileged
+from vem_correr.modules.identity.domain.audit import AuditAction, AuditEvent
 from vem_correr.modules.identity.domain.invitation import Invitation
 from vem_correr.modules.identity.domain.organization import (
     Organization,
@@ -24,6 +25,7 @@ from vem_correr.modules.identity.domain.organization import (
 )
 from vem_correr.modules.identity.domain.session import Session
 from vem_correr.modules.identity.domain.value_objects import EmailAddress
+from vem_correr.modules.identity.infrastructure.audit_log import SqlAlchemyAuditLog
 from vem_correr.modules.identity.infrastructure.invitation_repository import (
     SqlAlchemyInvitationRepository,
 )
@@ -50,11 +52,7 @@ from vem_correr.modules.identity.infrastructure.user_repository import (
 AGORA = datetime(2026, 12, 18, 12, 0, tzinfo=UTC)
 
 # Tabelas com organization_id que ficam sem RLS, cada uma com o motivo.
-SEM_RLS_DE_PROPOSITO = {
-    # Auditoria da plataforma: gravada também sem organização (ex.: login). A leitura
-    # pelo Owner, quando existir, entra com política própria.
-    "audit_events",
-}
+SEM_RLS_DE_PROPOSITO: set[str] = set()
 
 
 @dataclass
@@ -134,7 +132,12 @@ def test_toda_tabela_com_organization_id_tem_rls(engine: Engine) -> None:
             )
         ).all()
     sem_rls = {nome for nome, rls in linhas if not rls}
-    assert {nome for nome, _ in linhas} >= {"organizations", "memberships", "invitations"}
+    assert {nome for nome, _ in linhas} >= {
+        "organizations",
+        "memberships",
+        "invitations",
+        "audit_events",
+    }
     assert sem_rls == SEM_RLS_DE_PROPOSITO
 
 
@@ -270,3 +273,22 @@ def test_convite_so_aparece_para_a_organizacao_ou_para_o_email_convidado(
     assert enxerga(email="eva@exemplo.com") is False
     assert enxerga(org=cenario.org_ana) is True
     assert enxerga(email="caio@exemplo.com") is True
+
+
+def test_rf15_auditoria_grava_sem_contexto_e_so_le_a_da_organizacao(
+    cenario: Cenario, app_engine: Engine
+) -> None:
+    with app_engine.begin() as conn:
+        # Login não tem organização: a gravação continua livre para a API.
+        log = SqlAlchemyAuditLog(conn)
+        log.record(AuditEvent(AuditAction.LOGIN_SUCCEEDED, AGORA, user_id=cenario.ana))
+        for org in (cenario.org_ana, cenario.org_bia):
+            log.record(AuditEvent(AuditAction.ORGANIZATION_CREATED, AGORA, organization_id=org))
+        # CA-14: sem contexto, nada volta.
+        assert _conta(conn, "audit_events") == 0
+    with app_engine.begin() as conn:
+        set_tenant_organization(conn, cenario.org_ana)
+        # Simula o bug do WHERE esquecido: o banco filtra mesmo assim.
+        lidas = conn.execute(select(audit_events.c.organization_id)).scalars().all()
+        assert lidas == [cenario.org_ana]
+        assert SqlAlchemyAuditLog(conn).recent(cenario.org_bia, limit=10) == []

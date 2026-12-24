@@ -12,6 +12,7 @@ from uuid import UUID
 
 from sqlalchemy import Connection, Engine
 
+from vem_correr.modules.identity.application.audit_trail import ListAuditEvents
 from vem_correr.modules.identity.application.confirm_email import ConfirmEmail
 from vem_correr.modules.identity.application.invitations import (
     AcceptInvitation,
@@ -313,6 +314,15 @@ class SqlIdentityUseCases:
                 tokens=self._tokens,
                 clock=self._clock,
                 audit=SqlAlchemyAuditLog(conn),
+            )
+
+    @contextmanager
+    def list_audit_events(self, user_id: UUID) -> Iterator[ListAuditEvents]:
+        with self._as_user(user_id) as conn:
+            yield ListAuditEvents(
+                organizations=SqlAlchemyOrganizationRepository(conn),
+                tenant=SqlTenantScope(conn),
+                trail=SqlAlchemyAuditLog(conn),
             )
 
     @contextmanager

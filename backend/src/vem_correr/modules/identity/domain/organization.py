@@ -106,6 +106,12 @@ def ensure_can_manage_members(actor_role: Role) -> None:
         raise ActionNotAllowedError()
 
 
+def ensure_can_view_audit(actor_role: Role) -> None:
+    """RF-10, "ver log de auditoria da organização": só o Owner."""
+    if actor_role is not Role.OWNER:
+        raise ActionNotAllowedError()
+
+
 def visible_member_roles(actor_role: Role) -> frozenset[Role]:
     """RF-10, "ver lista de membros": Owner vê todos; Coach, só atletas; Athlete, ninguém."""
     if actor_role is Role.OWNER:

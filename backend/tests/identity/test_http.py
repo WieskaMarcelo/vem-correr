@@ -24,6 +24,7 @@ from tests.identity.fakes import (
     RecordingTenantScope,
 )
 from tests.identity.test_register_user import SENHA_BOA, SENHA_VAZADA, Ambiente
+from vem_correr.modules.identity.application.audit_trail import ListAuditEvents
 from vem_correr.modules.identity.application.confirm_email import ConfirmEmail
 from vem_correr.modules.identity.application.invitations import (
     AcceptInvitation,
@@ -208,6 +209,13 @@ class FakeUseCases:
             tokens=self.amb.tokens,
             clock=self.clock,
             audit=self.audit,
+        )
+
+    @contextmanager
+    def list_audit_events(self, user_id: UUID) -> Iterator[ListAuditEvents]:
+        self.tenant_users.append(user_id)
+        yield ListAuditEvents(
+            organizations=self.organizations, tenant=self.tenant, trail=self.audit
         )
 
     @contextmanager

@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from uuid import UUID
 
-from vem_correr.modules.identity.domain.audit import AuditAction, AuditEvent
+from vem_correr.modules.identity.domain.audit import AuditAction, AuditEntry, AuditEvent
 from vem_correr.modules.identity.domain.invitation import Invitation
 from vem_correr.modules.identity.domain.organization import (
     Member,
@@ -182,12 +182,27 @@ class InMemoryLoginAttempts:
 class InMemoryAuditLog:
     def __init__(self) -> None:
         self.events: list[AuditEvent] = []
+        # Nome por pessoa, para a leitura do log (AuditTrail).
+        self.names: dict[UUID, str] = {}
 
     def record(self, event: AuditEvent) -> None:
         self.events.append(event)
 
     def actions(self) -> list[AuditAction]:
         return [e.action for e in self.events]
+
+    def recent(self, organization_id: UUID, *, limit: int) -> list[AuditEntry]:
+        da_org = [e for e in self.events if e.organization_id == organization_id]
+        da_org.sort(key=lambda e: e.occurred_at, reverse=True)
+        return [
+            AuditEntry(
+                e.id,
+                e.action,
+                e.occurred_at,
+                self.names.get(e.user_id) if e.user_id else None,
+            )
+            for e in da_org[:limit]
+        ]
 
 
 class InMemoryRequestLog:

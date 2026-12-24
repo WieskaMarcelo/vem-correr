@@ -34,3 +34,18 @@ class AuditEvent:
     ip: str | None = None
     organization_id: UUID | None = None
     id: UUID = field(default_factory=uuid4)
+
+
+@dataclass(frozen=True, slots=True)
+class AuditEntry:
+    """Linha do log de auditoria da organização, como o Owner vê (RF-10, RF-15).
+
+    Mostra quem, o quê e quando. O IP fica fora da tela por minimização de dados: a
+    origem continua gravada para investigação, mas não é exposta a outros membros.
+    actor_name é None quando o evento não tem autor ou a conta já foi excluída.
+    """
+
+    id: UUID
+    action: AuditAction
+    occurred_at: datetime
+    actor_name: str | None

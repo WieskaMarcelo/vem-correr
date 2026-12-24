@@ -400,3 +400,28 @@ def test_rf09_membros_ponta_a_ponta_com_rls(client: TestClient, outbox: Path) ->
         "organizations": [],
         "active_organization_id": None,
     }
+
+
+def test_rf15_owner_le_a_auditoria_so_da_propria_organizacao(
+    client: TestClient, outbox: Path
+) -> None:
+    ana = TestClient(client.app, base_url="https://testserver")
+    bia = TestClient(client.app, base_url="https://testserver")
+    for pessoa, email in ((ana, "ana@exemplo.com"), (bia, "bia@exemplo.com")):
+        _cadastrar(pessoa, email)
+        _confirmar(pessoa, outbox, email)
+        assert _login(pessoa, email=email) == 200
+    ana.post("/v1/identity/organizations", json={"name": "Pace Certo"})
+    bia.post("/v1/identity/organizations", json={"name": "Ritmo Bom"})
+    ana.post("/v1/identity/invitations", json={"email": "bia@exemplo.com", "role": "coach"})
+
+    eventos = ana.get("/v1/identity/audit-events").json()["events"]
+
+    # Mais recente primeiro; o login (sem organização) e a organização da Bia ficam fora.
+    assert [(e["action"], e["actor_name"]) for e in eventos] == [
+        ("invitation_created", "Ana Silva"),
+        ("organization_created", "Ana Silva"),
+    ]
+    assert [e["action"] for e in bia.get("/v1/identity/audit-events").json()["events"]] == [
+        "organization_created"
+    ]

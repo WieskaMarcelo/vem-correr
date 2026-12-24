@@ -13,6 +13,7 @@ from fastapi import APIRouter, Cookie, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from vem_correr.modules.identity.application.audit_trail import ListAuditEvents
 from vem_correr.modules.identity.application.confirm_email import ConfirmEmail
 from vem_correr.modules.identity.application.invitations import (
     AcceptInvitation,
@@ -51,6 +52,7 @@ from vem_correr.modules.identity.application.sessions import (
     Login,
     Logout,
 )
+from vem_correr.modules.identity.domain.audit import AuditEntry
 from vem_correr.modules.identity.domain.errors import (
     ActionNotAllowedError,
     AlreadyMemberError,
@@ -150,6 +152,7 @@ class IdentityUseCases(Protocol):
     def cancel_invitation(self, user: User) -> AbstractContextManager[CancelInvitation]: ...
     def accept_invitation(self, user: User) -> AbstractContextManager[AcceptInvitation]: ...
     def list_members(self, user_id: UUID) -> AbstractContextManager[ListMembers]: ...
+    def list_audit_events(self, user_id: UUID) -> AbstractContextManager[ListAuditEvents]: ...
     def change_member_role(self, user_id: UUID) -> AbstractContextManager[ChangeMemberRole]: ...
     def remove_member(self, user_id: UUID) -> AbstractContextManager[RemoveMember]: ...
     def leave_organization(self, user_id: UUID) -> AbstractContextManager[LeaveOrganization]: ...
@@ -285,6 +288,26 @@ class MemberResponse(BaseModel):
 
 class MembersResponse(BaseModel):
     members: list[MemberResponse]
+
+
+class AuditEventResponse(BaseModel):
+    id: str
+    action: str
+    occurred_at: str
+    actor_name: str | None
+
+    @classmethod
+    def from_entry(cls, entry: AuditEntry) -> "AuditEventResponse":
+        return cls(
+            id=str(entry.id),
+            action=entry.action.value,
+            occurred_at=entry.occurred_at.isoformat(),
+            actor_name=entry.actor_name,
+        )
+
+
+class AuditEventsResponse(BaseModel):
+    events: list[AuditEventResponse]
 
 
 class LegalDocumentsResponse(BaseModel):
@@ -586,6 +609,18 @@ def build_identity_router(use_cases: IdentityUseCases) -> APIRouter:
         except IdentityError as error:
             return _error_response(error)
         return MembersResponse(members=[MemberResponse.from_member(m) for m in members])
+
+    @router.get("/audit-events", response_model=AuditEventsResponse)
+    def list_audit_events(
+        vc_session: str | None = Cookie(default=None, max_length=512),
+    ) -> AuditEventsResponse | JSONResponse:
+        try:
+            current = authenticated(vc_session)
+            with use_cases.list_audit_events(current.user.id) as list_recent:
+                entries = list_recent.execute(user_id=current.user.id, session=current.session)
+        except IdentityError as error:
+            return _error_response(error)
+        return AuditEventsResponse(events=[AuditEventResponse.from_entry(e) for e in entries])
 
     # Declarada antes de /members/{membership_id}: "me" não é um id.
     @router.delete("/members/me", status_code=status.HTTP_204_NO_CONTENT)
