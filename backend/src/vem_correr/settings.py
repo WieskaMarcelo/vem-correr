@@ -33,6 +33,8 @@ class Settings:
     # Só com EMAIL_BACKEND=resend (ADR-0008).
     resend_api_key: str | None = None
     email_from: str | None = None
+    # Segredo compartilhado com o proxy do Cloudflare (ADR-0009); vazio em desenvolvimento.
+    proxy_secret: str | None = None
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -49,4 +51,5 @@ class Settings:
             privacy_version=_required("LEGAL_PRIVACY_VERSION"),
             resend_api_key=_required("RESEND_API_KEY") if resend else None,
             email_from=_required("EMAIL_FROM") if resend else None,
+            proxy_secret=os.environ.get("PROXY_SECRET") or None,
         )

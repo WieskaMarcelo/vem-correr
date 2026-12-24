@@ -1,0 +1,36 @@
+# Staging da API no Fly.io, região São Paulo (ADR-0009).
+# Segredos não ficam aqui: DATABASE_URL, PROXY_SECRET e RESEND_API_KEY entram com
+# `fly secrets set` (RNF-06). O nome do app é escolhido ao criar (`fly launch --no-deploy`).
+app = "vem-correr-staging-api"
+primary_region = "gru"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[deploy]
+  # Migrações rodam antes da nova versão entrar no ar; se falharem, o deploy para.
+  release_command = "alembic upgrade head"
+
+[env]
+  LEGAL_TERMS_VERSION = "rascunho-2026-12-12"
+  LEGAL_PRIVACY_VERSION = "rascunho-2026-12-12"
+  # EMAIL_BACKEND, APP_BASE_URL e EMAIL_FROM dependem do site e do domínio: `fly secrets set`.
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  # Staging: a máquina para quando ninguém usa e liga no próximo pedido (custo baixo).
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "20s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

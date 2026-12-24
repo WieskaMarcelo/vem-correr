@@ -425,3 +425,46 @@ def test_rf15_owner_le_a_auditoria_so_da_propria_organizacao(
     assert [e["action"] for e in bia.get("/v1/identity/audit-events").json()["events"]] == [
         "organization_created"
     ]
+
+
+def test_adr0009_atras_da_borda_o_ip_real_vai_para_a_auditoria(
+    app_engine: Engine, engine: Engine, database_url: str, outbox: Path, limpo: None
+) -> None:
+    segredo = "s" * 40
+    settings = Settings(
+        database_url=database_url,
+        email_backend="file",
+        dev_outbox_dir=outbox,
+        app_base_url="http://localhost:5173",
+        terms_version="t-1",
+        privacy_version="p-1",
+        proxy_secret=segredo,
+    )
+    app = create_app(settings, engine=app_engine, breached_passwords=FakeBreachedPasswordChecker())
+    borda = TestClient(
+        app,
+        base_url="https://testserver",
+        headers={"X-Vem-Correr-Proxy-Secret": segredo, "X-Vem-Correr-Client-IP": "203.0.113.50"},
+    )
+
+    assert TestClient(app).get("/health").json() == {"status": "ok"}
+    assert TestClient(app).get("/v1/identity/legal-documents").status_code == 403
+    assert _login(borda, email="ninguem@exemplo.com") == 401
+
+    with engine.connect() as conn:
+        ips = conn.execute(text("SELECT ip FROM identity.audit_events")).scalars().all()
+    assert ips == ["203.0.113.50"]
+
+
+def test_segredo_curto_impede_a_api_de_subir(app_engine: Engine, database_url: str) -> None:
+    settings = Settings(
+        database_url=database_url,
+        email_backend="file",
+        dev_outbox_dir=Path("saida"),
+        app_base_url="http://localhost:5173",
+        terms_version="t-1",
+        privacy_version="p-1",
+        proxy_secret="curto",
+    )
+    with pytest.raises(RuntimeError, match="PROXY_SECRET"):
+        create_app(settings, engine=app_engine, breached_passwords=FakeBreachedPasswordChecker())
