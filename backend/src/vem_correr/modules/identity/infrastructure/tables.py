@@ -185,6 +185,8 @@ audit_events = Table(
     Column("ip", String(45), nullable=True),
     Index("ix_audit_events_user_id_occurred_at", "user_id", "occurred_at"),
     Index("ix_audit_events_occurred_at", "occurred_at"),
+    # RF-15: leitura pelo Owner, só da própria organização (RLS desde a 0008).
+    Index("ix_audit_events_organization_id_occurred_at", "organization_id", "occurred_at"),
 )
 
 # RNF-03: pedidos aceitos por grupo de rotas e IP, numa janela deslizante. Linhas

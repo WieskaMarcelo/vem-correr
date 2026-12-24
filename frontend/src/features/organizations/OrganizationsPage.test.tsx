@@ -64,6 +64,10 @@ describe('Minhas organizações', () => {
       'href',
       '/convites',
     );
+    expect(within(item).getByRole('link', { name: 'Ver auditoria' })).toHaveAttribute(
+      'href',
+      '/auditoria',
+    );
     expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ name: 'Pace Certo' });
     expect(screen.getByLabelText('Nome da organização')).toHaveValue('');
   });
